@@ -55,6 +55,7 @@ jobs:
           cp engineering/android/LocalGatewayExecutorTest.kt "$TEST/LocalGatewayExecutorTest.kt"
           cp engineering/android/CoreChangeApprovalGateTest.kt "$TEST/CoreChangeApprovalGateTest.kt"
           cp engineering/android/CoreEngineTest.kt "$APP/src/test/java/com/sofa/symbiosis/CoreEngineTest.kt"
+          cp engineering/android/CoreEngineScenarioTest.kt "$APP/src/test/java/com/sofa/symbiosis/CoreEngineScenarioTest.kt"
           python3 - <<'PY'
           from pathlib import Path
           p = Path("SOFA_SYMBIOSIS_1/app/build.gradle")
