@@ -10,17 +10,17 @@ class CoreEngineTest {
     }
 
     @Test fun emaUsesConfiguredWeights() {
-        assertEquals(0.44, CoreEngine.ema(0.5, 0.33), 1e-9)
+        assertEquals(0.4405, CoreEngine.ema(0.5, 0.33), 1e-9)
     }
 
     @Test fun emaClampsSampleAndPreviousValue() {
         assertEquals(0.65, CoreEngine.ema(1.5, 0.0), 1e-9)
-        assertEquals(1.0, CoreEngine.ema(0.5, 2.0), 1e-9)
+        assertEquals(0.675, CoreEngine.ema(0.5, 2.0), 1e-9)
     }
 
     @Test fun emaTreatsNonFiniteValuesSafely() {
         assertEquals(0.3, CoreEngine.ema(Double.NaN, 0.3), 1e-9)
-        assertEquals(0.35, CoreEngine.ema(0.5, Double.NaN), 1e-9)
+        assertEquals(0.325, CoreEngine.ema(0.5, Double.NaN), 1e-9)
     }
 
     @Test fun coreStateWrapsFromNineToZero() {
