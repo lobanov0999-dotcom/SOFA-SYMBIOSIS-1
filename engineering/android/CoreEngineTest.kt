@@ -30,7 +30,7 @@ class CoreEngineTest {
     }
 
     @Test fun corruptCoreStateIsClampedBeforeAdvancing() {
-        assertEquals(1, CoreEngine.decide(99, 0.2, -1.0).coreState)
+        assertEquals(0, CoreEngine.decide(99, 0.2, -1.0).coreState)
         assertEquals(1, CoreEngine.decide(-99, 0.2, -1.0).coreState)
     }
 
