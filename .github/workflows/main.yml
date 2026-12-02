@@ -42,6 +42,7 @@ jobs:
           APP_PKG="$APP/src/main/java/com/sofa/symbiosis"
           mkdir -p "$APP_PKG" "$PKG"
           cp engineering/android/JournalRepository.kt "$APP_PKG/JournalRepository.kt"
+          cp engineering/android/CoreEngine.kt "$APP_PKG/CoreEngine.kt"
           cp engineering/android/MainActivity.kt "$APP_PKG/MainActivity.kt"
           cp engineering/android/CapabilityGate.kt "$PKG/CapabilityGate.kt"
           cp engineering/android/LocalGateway.kt "$PKG/LocalGateway.kt"
@@ -53,6 +54,7 @@ jobs:
           cp engineering/android/LocalGatewayTest.kt "$TEST/LocalGatewayTest.kt"
           cp engineering/android/LocalGatewayExecutorTest.kt "$TEST/LocalGatewayExecutorTest.kt"
           cp engineering/android/CoreChangeApprovalGateTest.kt "$TEST/CoreChangeApprovalGateTest.kt"
+          cp engineering/android/CoreEngineTest.kt "$APP/src/test/java/com/sofa/symbiosis/CoreEngineTest.kt"
           python3 - <<'PY'
           from pathlib import Path
           p = Path("SOFA_SYMBIOSIS_1/app/build.gradle")
@@ -114,8 +116,8 @@ jobs:
           executed = sum(int(ET.parse(p).getroot().attrib.get("tests", "0")) for p in reports)
           failures = sum(int(ET.parse(p).getroot().attrib.get("failures", "0")) + int(ET.parse(p).getroot().attrib.get("errors", "0")) for p in reports)
           print(f"Unit tests executed: {executed}; failures/errors: {failures}")
-          if executed < 18 or failures:
-              raise SystemExit("Expected all 18 gateway unit tests to pass")
+          if executed < 30 or failures:
+              raise SystemExit("Expected at least 30 gateway and CORE-10 unit tests to pass")
           PY
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
