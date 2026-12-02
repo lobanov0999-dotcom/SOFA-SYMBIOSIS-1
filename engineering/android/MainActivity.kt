@@ -103,7 +103,7 @@ class MainActivity : Activity() {
         content.addView(text("Последние записи", 15, ink, true).apply { setPadding(0, 18, 0, 8) })
         journal = text("Пока нет записей.", 12, muted, false)
         content.addView(card(journal))
-        content.addView(button("Экспортировать журнал") { confirmExportJournal() })
+        content.addView(button("Передать журнал в ChatGPT") { confirmExportJournal() })
         content.addView(text("Версия 0.2 • Локальный шлюз • Сетевой доступ не включён", 11, muted, false).apply { setPadding(0, 20, 0, 8) })
         setContentView(root)
         refreshJournal()
@@ -131,8 +131,8 @@ class MainActivity : Activity() {
 
     private fun confirmExportJournal() {
         AlertDialog.Builder(this)
-            .setTitle("Подтвердить экспорт?")
-            .setMessage("Журнал будет передан в системное меню «Поделиться». Выбранное тобой приложение сможет получить его содержимое.")
+            .setTitle("Передать журнал в ChatGPT?")
+            .setMessage("Свежий локальный журнал будет передан в системное меню Android «Поделиться». Выбери ChatGPT, чтобы прикрепить журнал к сообщению. Передача произойдёт только после твоего подтверждения.")
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Продолжить") { _, _ ->
                 val request = GatewayRequest(UUID.randomUUID().toString(), GatewayOperation.EXPORT_JOURNAL)
@@ -143,7 +143,7 @@ class MainActivity : Activity() {
                             putExtra(Intent.EXTRA_SUBJECT, "SOFA SYMBIOSIS — local journal")
                             putExtra(Intent.EXTRA_TEXT, result.text)
                         }
-                        startActivity(Intent.createChooser(intent, "Поделиться / сохранить журнал"))
+                        startActivity(Intent.createChooser(intent, "Выбери ChatGPT для отправки журнала"))
                     } else {
                         showGatewayResult(result)
                     }
