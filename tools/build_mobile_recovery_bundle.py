@@ -17,6 +17,7 @@ ALLOWLIST = [
     "deployment/private-node/docker-compose.yml",
     "engineering/NEURAL_GATEWAY_FOUNDATION.md",
     "engineering/PRIVACY_AND_CLOUD_GATEWAY.md",
+    "engineering/NINE_AXIS_REASONING.md",
     "sentinel/README.md",
     "sentinel/sofa_sentinel.py",
     "sentinel/config.example.json",
