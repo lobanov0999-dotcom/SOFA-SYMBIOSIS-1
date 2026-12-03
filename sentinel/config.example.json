@@ -1,0 +1,8 @@
+{
+  "watch_paths": [
+    "gateway",
+    "deployment/private-node",
+    "engineering/NEURAL_GATEWAY_FOUNDATION.md",
+    "engineering/PRIVACY_AND_CLOUD_GATEWAY.md"
+  ]
+}

@@ -73,11 +73,12 @@ Out of scope for a first prototype:
 - Do not add a network client until transport, consent, request minimization, timeout, error handling, and tests are implemented together.
 
 ### Network boundary
-- HTTPS/TLS only.
-- For the owner's personal provider credential, use the approved local-key design: generate a non-exportable Android Keystore wrapping key, store only authenticated ciphertext/IV/version metadata in app-private storage, and decrypt only in memory immediately before the request.
-- Never hard-code or embed the provider key in source, APK resources, Gradle configuration, repository files, logs, analytics, or crash reports. A mobile app cannot guarantee secrecy on a rooted or otherwise compromised device; use provider spend limits and rotate credentials.
-- The personal-key path sends the request directly from the phone to the provider. A separate backend is optional only; it must not be a mandatory holder/proxy for the owner's personal key.
-- Define provider/backend retention, logging, and deletion behavior before enabling production traffic. Do not imply that client-side controls determine provider retention.
+- The primary target is a self-hosted open-weight model on a server controlled by the owner. Inference prompts should remain on that node and must not be forwarded to external model APIs by default.
+- Android-to-node traffic must use an authenticated private network and a narrowly scoped SOFA Gateway endpoint. The Ollama native API is unauthenticated in this scaffold and must remain bound to server loopback only.
+- Use TLS where traffic crosses an untrusted network, even when using a VPN; do not expose the Ollama port publicly.
+- Device pairing credentials must be unique, revocable, scoped, and stored securely. Never hard-code them in source, APK resources, Gradle configuration, repository files, logs, analytics, or crash reports.
+- An optional external model provider may be enabled only as an explicit owner-selected adapter; its credentials and retention policy require a separate review. It must not be a silent fallback.
+- The hosting provider may still observe account/billing details, server IP, traffic volume/timing, and resource use. A privileged host administrator or compromised host may inspect runtime memory and storage. Do not promise perfect anonymity or secrecy from the host.
 - Avoid transmitting stable device IDs and unnecessary headers/metadata where technically possible.
 - Certificate pinning is not a default requirement; if introduced, define key rotation and recovery first to avoid locking users out.
 
