@@ -1,120 +1,88 @@
-# SOFA Neural Gateway — local-key architecture
+# SOFA Neural Node — self-hosted intelligence architecture
 
-Status: architecture correction for the first real neural conversation. This document does not claim that a model is connected yet.
+Status: implementation target for the private neural node. This document describes the architecture and does not claim that a server has been deployed or a model trained.
 
 ## Goal
 
-Connect SOFA to a hosted neural model while keeping the provider API key under the owner's local control on the Android device. The Android app must never embed a shared key in source code, APK resources, Gradle configuration, or repository files.
+SOFA owns its identity, policy, memory format, and routing layer. A self-hosted open-weight model supplies inference on a server controlled by the owner. External model APIs are optional adapters, not the system's foundation or identity.
 
-The first milestone is deliberately narrow: one user-approved text request is assembled locally, passes through a local policy gate, and is sent directly from the device to the provider API over HTTPS. The response returns to the app. No autonomous actions, background uploads, journal export, or model-controlled core changes are in scope.
+The server-side model runtime should not require the owner's personal identity to perform inference. Use a private network and pseudonymous service credentials where lawful and practical. This is privacy minimization, not guaranteed anonymity from the hosting provider or a compromised server.
 
 ## Architecture
 
 ```
-Android SOFA app
+SOFA Android
+  |  local CORE-10, journal, memory, owner approvals
+  |  private authenticated tunnel (future Android integration)
+  v
+SOFA Gateway
+  |  authentication, authorization, request limits
+  |  data minimization, no prompt-body logging
+  |  provider-neutral inference interface
+  v
+Self-hosted Ollama runtime (loopback only)
   |
-  +-- Local Key Vault
-  |     Android Keystore wrapping key
-  |     encrypted provider credential in app-private storage
-  |
-  +-- Local Gateway / Policy Gate
-  |     user consent + request preview
-  |     data minimization + size/rate controls
-  |     no automatic journal/CORE-10 export
-  |
-  +-- Provider API Connector
-        HTTPS directly from device
-        Authorization header created only at request time
-        |
-        v
-      OpenAI Responses API
-        |
-        v
-      response -> local UI / optional local history
+  v
+Owner-selected open-weight model
 ```
 
-The word "Gateway" here primarily means the local policy-controlled boundary inside SOFA, not a server that holds the user's provider key. A separate server can be added later for optional services, but it must not require moving the provider key off the device.
+A self-hosted model removes the external model API provider from the inference path. It does not remove the hosting provider, network operator, or server administrator from the infrastructure trust boundary.
 
-## Local key storage model
+## Model backend
 
-1. Generate a random Android Keystore AES key (AES-GCM, non-exportable where supported).
-2. Obtain the provider API key from the owner through a protected setup screen; never place it in source, logs, clipboard history by default, or analytics.
-3. Encrypt the provider key using the Keystore key with a fresh random IV and authenticated metadata.
-4. Store only ciphertext, IV, and version metadata in app-private storage. Exclude this secret material from Android backup/device transfer.
-5. Decrypt only immediately before constructing the HTTPS request; keep plaintext lifetime as short as practical and never persist plaintext.
-6. Provide explicit replace/revoke controls and a clear state when Keystore material becomes unavailable. Fail closed; do not silently erase user data or invent a replacement key.
-7. Never claim the key is impossible to extract. A compromised/rooted device or runtime instrumentation may access a credential while the app is using it. Recommend a provider project key with strict spending limits and rotation.
+The Gateway selects a backend through `SOFA_MODEL_BACKEND`:
+- `ollama` (default): local Ollama runtime on server loopback. Requires `OLLAMA_MODEL`.
+- `openai` (optional): external Responses API adapter, requiring both `OPENAI_API_KEY` and `OPENAI_MODEL`. This is not required for the private-node design.
 
-A local key vault protects a key at rest; it does not make a mobile client a trusted secret boundary. Provider-side spend limits and key rotation remain necessary.
+The Ollama endpoint is intentionally restricted to `127.0.0.1` or `localhost` in the current prototype. Ollama's native API has no authentication boundary in this deployment; do not expose port 11434 publicly or directly to a phone. The SOFA Gateway is the only intended access point.
 
-## Request policy
+## Local ownership and privacy
 
-- Require an explicit user action for each initial request.
-- Show the exact text/context that will leave the phone.
-- Send only the current message and context explicitly selected for that request.
-- Do not automatically send SQLite journal entries, notes, CORE-10 state, device identifiers, or health information.
-- Do not log message bodies, API keys, authorization headers, or personal data.
-- Use HTTPS only, bounded request size, timeouts, and local request throttling.
-- Handle provider authentication, quota, and network errors without exposing secret values.
-- No tools or model-executed actions in the first milestone.
-- Local journal and CORE-10 continue working offline.
+- Keep CORE-10, journal, and personal memory on the device by default.
+- Send only the current user-approved prompt to the private node.
+- Never attach journal entries, CORE state, device identifiers, location, or health data automatically.
+- Do not log prompt/response bodies, authorization headers, API keys, or personal identifiers.
+- Use WireGuard or a comparable authenticated private network for device-to-node traffic.
+- Use host firewall default-deny, restricted SSH, security updates, encrypted disks/backups, and a documented recovery process.
+- Hosting providers may still see account/billing information, server IP, traffic metadata, timing, and resource use. A privileged host administrator or compromised host may inspect runtime memory and storage.
+- Do not claim perfect anonymity, end-to-end secrecy from the host, or immunity from a compromised device.
 
-## Model API
+## Key handling
 
-Use the OpenAI Responses API. The device connector sends an authenticated HTTPS request to `POST /v1/responses` with a configured model and the user-approved input. Keep the model identifier configurable in app settings; do not silently change it.
+The private-node design does not require a personal external model API key. The device and Gateway still need authentication credentials to authorize access; these must be unique, revocable, scoped, and stored securely. Never use a shared hardcoded token in an APK or repository.
 
-Official references:
-- API overview and authentication: https://developers.openai.com/api/reference/overview
-- Responses create: https://developers.openai.com/api/reference/resources/responses/methods/create
-- API key safety: https://developers.openai.com/api/docs/guides/api-keys
-
-## Separate server prototype
-
-The `gateway/` server code in this branch is an optional isolated adapter/test harness, not the production path for the user's local-key architecture. It must not become a mandatory proxy that stores or receives the user's personal provider key. If retained for development, use only disposable test credentials and never deploy it as a public unauthenticated relay.
+If an optional external provider is enabled, keep its credential in the approved secret store for that deployment. It must not be silently enabled as a fallback.
 
 ## Milestones
 
-### N0 — local key and request contract
-- Define key vault lifecycle, consent UX, request schema, error mapping, and data minimization.
-- Keep Android offline and CORE-10 unchanged until the owner approves the network integration change.
+### P0 — self-hosted runtime scaffold
+- Add a loopback-only Ollama Compose service.
+- Add a Gateway Ollama adapter and tests.
+- Document private-network topology and trust limitations.
 
-### N1 — local vault and provider connector
-- Implement Android Keystore-backed encrypted key storage.
-- Implement direct HTTPS Responses API connector.
-- Unit-test request construction, response parsing, missing/invalid key, timeout, provider errors, and secret redaction.
-- Keep real paid API calls out of CI.
+### P1 — server hardening and model validation
+- Select an open-weight model after licence/provenance review.
+- Pin the model runtime image and model digest/version.
+- Benchmark quality, latency, memory/VRAM, and power on actual hardware.
+- Configure WireGuard, firewall, TLS where needed, gateway authentication, rate limits, backups, and minimal operational logs.
+- Verify no prompt content leaves the node during inference.
 
-### N2 — owner-controlled neural chat
-- Add a visible setup screen for the owner's API key and provider/model settings.
-- Add INTERNET permission only in the reviewed Android integration change.
-- Show request preview and explicit send action.
-- Never bundle credentials in the APK or use a shared hardcoded gateway token.
-- Keep all local features working when disconnected.
+### P2 — Android integration
+- Add an owner-controlled server pairing flow and revocable device credentials.
+- Add a request preview and explicit send action.
+- Add Android network permission only in a separate reviewed change.
+- Preserve offline local operation and never sync journal/CORE automatically.
 
-### N3 — opt-in conversation context
-- Add user-visible context selection; preview every item before sending.
-- Keep health data and journal entries excluded unless separately selected for a specific request.
-- Provide controls to clear local conversation history.
-
-### N4 — tools and voice
-- Add tools only behind explicit capabilities and per-action confirmation.
-- Add voice using a separate reviewed audio transport and privacy model.
+### P3 — memory and tools
+- Define an owner-controlled SOFA memory format and encrypted storage.
+- Keep remote model output untrusted and non-executable.
+- Require explicit owner confirmation for every external side effect and every CORE change.
 
 ## Non-regression gates
 
-- No changes to CORE-10 behavior or phase mapping.
-- No silent database schema or journal migration.
-- No automatic journal/cloud synchronization.
-- No provider key in source, APK resources, build config, logs, or repository.
-- No claim that Android Keystore prevents extraction on a compromised device.
-- No claim of end-to-end encryption unless implemented and independently verified.
-- A successful mock test is not evidence of live provider connectivity.
-- A server prototype is not a working Android integration.
-
-## Definition of done for N1
-
-- Keystore-backed encrypted key vault with failure-safe lifecycle.
-- Provider connector using HTTPS and short-lived in-memory plaintext.
-- Tests for request/response handling, failure modes, and secret redaction.
-- No secrets in logs or build artifacts.
-- Android app remains offline until the owner approves the N2 network integration.
+- Do not change CORE-10 state progression, EMA coefficients, thresholds, or phase mapping.
+- Do not alter the existing SQLite journal schema without a separately reviewed migration.
+- No automatic journal/CORE upload.
+- No public exposure of Ollama's native API.
+- No real user traffic until model provenance, authentication, network isolation, backup/restore, and privacy tests pass.
+- A passing mock test is not evidence of a deployed or operational model.
