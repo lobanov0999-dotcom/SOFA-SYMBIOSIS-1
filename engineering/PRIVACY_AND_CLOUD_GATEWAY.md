@@ -74,8 +74,10 @@ Out of scope for a first prototype:
 
 ### Network boundary
 - HTTPS/TLS only.
-- No API secrets in the Android client. Any provider credential requiring secrecy belongs on a controlled backend.
-- Define retention, logging, and deletion behavior for the backend/provider before enabling production traffic.
+- For the owner's personal provider credential, use the approved local-key design: generate a non-exportable Android Keystore wrapping key, store only authenticated ciphertext/IV/version metadata in app-private storage, and decrypt only in memory immediately before the request.
+- Never hard-code or embed the provider key in source, APK resources, Gradle configuration, repository files, logs, analytics, or crash reports. A mobile app cannot guarantee secrecy on a rooted or otherwise compromised device; use provider spend limits and rotate credentials.
+- The personal-key path sends the request directly from the phone to the provider. A separate backend is optional only; it must not be a mandatory holder/proxy for the owner's personal key.
+- Define provider/backend retention, logging, and deletion behavior before enabling production traffic. Do not imply that client-side controls determine provider retention.
 - Avoid transmitting stable device IDs and unnecessary headers/metadata where technically possible.
 - Certificate pinning is not a default requirement; if introduced, define key rotation and recovery first to avoid locking users out.
 
