@@ -54,7 +54,7 @@ class MainActivity : Activity() {
 
         content.addView(text("SOFA", 30, ink, true))
         content.addView(text("SYMBIOSIS 1  ·  LOCAL CORE", 13, accent, true))
-        content.addView(text("Автономный прототип • данные остаются на устройстве", 12, muted, false).apply { setPadding(0, 5, 0, 18) })
+        content.addView(text("Локальный режим • передача данных только после подтверждения", 12, muted, false).apply { setPadding(0, 5, 0, 18) })
 
         status = text("CORE-10: $coreState    Фаза: —    Стратегия: $strategy", 16, ink, true)
         content.addView(card(status))
@@ -103,10 +103,29 @@ class MainActivity : Activity() {
         content.addView(text("Последние записи", 15, ink, true).apply { setPadding(0, 18, 0, 8) })
         journal = text("Пока нет записей.", 12, muted, false)
         content.addView(card(journal))
+        content.addView(button("Приватность и доступ") { showPrivacyStatus() })
         content.addView(button("Передать журнал в ChatGPT") { confirmExportJournal() })
         content.addView(text("Версия 0.2 • Локальный шлюз • Сетевой доступ не включён", 11, muted, false).apply { setPadding(0, 20, 0, 8) })
         setContentView(root)
         refreshJournal()
+    }
+
+    private fun showPrivacyStatus() {
+        AlertDialog.Builder(this)
+            .setTitle("Приватность и доступ")
+            .setMessage(
+                "СЕТЬ И ОБЛАКО\\n" +
+                    "Сетевое разрешение INTERNET отсутствует. Облачные запросы не реализованы и не выполняются.\\n\\n" +
+                    "ЛОКАЛЬНЫЕ ДАННЫЕ\\n" +
+                    "Журнал хранится в SQLite на устройстве. Сейчас база не зашифрована отдельно.\\n" +
+                    "Резервное копирование Android отключено настройкой allowBackup=false; поведение переноса данных у отдельных производителей может отличаться.\\n\\n" +
+                    "ПЕРЕДАЧА ЖУРНАЛА\\n" +
+                    "Экспорт требует подтверждения и открывает системное меню Android «Поделиться». Если выбрать ChatGPT или другое приложение, данные покинут SOFA.\\n\\n" +
+                    "ЯДРО CORE-10\\n" +
+                    "Удалённое изменение ядра через шлюз отключено. Любые будущие изменения требуют отдельного подтверждения владельца."
+            )
+            .setPositiveButton("Понятно", null)
+            .show()
     }
 
     private fun confirmSaveNote(value: String, onSaved: () -> Unit) {
