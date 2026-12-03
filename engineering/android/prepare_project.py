@@ -43,7 +43,7 @@ if readme.is_file():
     if backup_note not in readme_text:
         readme_text = readme_text.replace(
             "- The journal is stored in the app's private sandbox.",
-            backup_note + "\\n- The journal is stored in the app's private sandbox.",
+            backup_note + chr(10) + "- The journal is stored in the app's private sandbox.",
             1,
         )
     readme.write_text(readme_text, encoding="utf-8")
