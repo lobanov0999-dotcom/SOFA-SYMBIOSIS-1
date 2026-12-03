@@ -73,7 +73,12 @@ async def call_openai(message: str) -> str:
             detail="Model provider is not configured",
         )
 
-    model = os.getenv("OPENAI_MODEL", "gpt-6.2-astra")
+    model = os.getenv("OPENAI_MODEL", "").strip()
+    if not model:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Model provider model is not configured",
+        )
     payload = {
         "model": model,
         "input": message,
