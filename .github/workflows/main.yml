@@ -2,7 +2,7 @@ name: SOFA SYMBIOSIS 1 - Android APK
 
 on:
   push:
-    branches: [main, 'feature/**']
+    branches: [main, 'feature/**', 'hardening/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -34,6 +34,9 @@ jobs:
           unzip -q SOFA_SYMBIOSIS_1_source.zip -d .
           test -f SOFA_SYMBIOSIS_1/settings.gradle
           test -f SOFA_SYMBIOSIS_1/app/build.gradle
+
+      - name: Harden local data defaults and align release version
+        run: python3 engineering/android/prepare_project.py
 
       - name: Apply maintained gateway source overlay
         run: |

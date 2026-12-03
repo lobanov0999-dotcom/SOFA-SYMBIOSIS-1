@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Apply reviewed local-data defaults and release metadata to the unpacked Android project."""
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+project = Path("SOFA_SYMBIOSIS_1")
+manifest = project / "app/src/main/AndroidManifest.xml"
+gradle = project / "app/build.gradle"
+readme = project / "README.md"
+
+if not manifest.is_file() or not gradle.is_file():
+    raise SystemExit("Android project files are missing; refusing to patch an unexpected source tree")
+
+manifest_text = manifest.read_text(encoding="utf-8")
+old_backup = 'android:allowBackup="true"'
+new_backup = 'android:allowBackup="false"'
+if manifest_text.count(old_backup) == 1:
+    manifest_text = manifest_text.replace(old_backup, new_backup, 1)
+elif manifest_text.count(new_backup) != 1:
+    raise SystemExit("Expected exactly one allowBackup attribute to update or verify")
+ET.fromstring(manifest_text)
+manifest.write_text(manifest_text, encoding="utf-8")
+
+gradle_text = gradle.read_text(encoding="utf-8")
+if gradle_text.count("versionCode 1") == 1:
+    gradle_text = gradle_text.replace("versionCode 1", "versionCode 2", 1)
+elif gradle_text.count("versionCode 2") != 1:
+    raise SystemExit("Expected exactly one versionCode setting")
+if gradle_text.count("versionName '0.1.0'") == 1:
+    gradle_text = gradle_text.replace("versionName '0.1.0'", "versionName '0.2.0'", 1)
+elif gradle_text.count("versionName '0.2.0'") != 1:
+    raise SystemExit("Expected exactly one versionName setting")
+gradle.write_text(gradle_text, encoding="utf-8")
+
+if readme.is_file():
+    readme_text = readme.read_text(encoding="utf-8")
+    readme_text = readme_text.replace(
+        "# SOFA · SYMBIOSIS 1 — Android prototype 0.1",
+        "# SOFA · SYMBIOSIS 1 — Android prototype 0.2.0",
+        1,
+    )
+    backup_note = "- Android Auto Backup is disabled by default; OEM device-to-device transfer behavior may vary."
+    if backup_note not in readme_text:
+        readme_text = readme_text.replace(
+            "- The journal is stored in the app's private sandbox.",
+            backup_note + chr(10) + "- The journal is stored in the app's private sandbox.",
+            1,
+        )
+    readme.write_text(readme_text, encoding="utf-8")
+
+verified_manifest = ET.parse(manifest).getroot()
+android_ns = "{http://schemas.android.com/apk/res/android}"
+application = verified_manifest.find("application")
+if application is None or application.get(android_ns + "allowBackup") != "false":
+    raise SystemExit("Verification failed: android:allowBackup must be false")
+verified_gradle = gradle.read_text(encoding="utf-8")
+if "versionCode 2" not in verified_gradle or "versionName '0.2.0'" not in verified_gradle:
+    raise SystemExit("Verification failed: app version must be 0.2.0 (code 2)")
+
+print("Project hardening verified: allowBackup=false, versionCode=2, versionName=0.2.0")
