@@ -1,0 +1,44 @@
+name: SOFA Mobile Recovery ZIP
+
+on:
+  push:
+    branches:
+      - feature/private-sofa-neural-node
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build recovery archive
+        run: python tools/build_mobile_recovery_bundle.py
+      - name: Verify archive
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          path = Path("dist/SOFA_MOBILE_RECOVERY.zip")
+          with zipfile.ZipFile(path) as archive:
+              bad = archive.testzip()
+              assert bad is None, f"Corrupt ZIP member: {bad}"
+              names = archive.namelist()
+              assert "SOFA_MOBILE_RECOVERY/MANIFEST.json" in names
+              assert "SOFA_MOBILE_RECOVERY/START_HERE.txt" in names
+          print(f"Verified {path} ({path.stat().st_size} bytes)")
+          PY
+      - name: Upload phone-ready ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOFA-MOBILE-RECOVERY
+          path: dist/SOFA_MOBILE_RECOVERY.zip
+          if-no-files-found: error
+          retention-days: 30
