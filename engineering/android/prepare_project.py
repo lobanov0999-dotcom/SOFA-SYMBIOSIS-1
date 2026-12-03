@@ -50,6 +50,12 @@ if readme.is_file():
 
 verified_manifest = ET.parse(manifest).getroot()
 android_ns = "{http://schemas.android.com/apk/res/android}"
+requested_permissions = {
+    node.get(android_ns + "name")
+    for node in verified_manifest.findall("uses-permission")
+}
+if "android.permission.INTERNET" in requested_permissions:
+    raise SystemExit("Verification failed: INTERNET permission must remain absent until cloud transport is separately reviewed")
 application = verified_manifest.find("application")
 if application is None or application.get(android_ns + "allowBackup") != "false":
     raise SystemExit("Verification failed: android:allowBackup must be false")
@@ -57,4 +63,4 @@ verified_gradle = gradle.read_text(encoding="utf-8")
 if "versionCode 2" not in verified_gradle or "versionName '0.2.0'" not in verified_gradle:
     raise SystemExit("Verification failed: app version must be 0.2.0 (code 2)")
 
-print("Project hardening verified: allowBackup=false, versionCode=2, versionName=0.2.0")
+print("Project hardening verified: INTERNET absent, allowBackup=false, versionCode=2, versionName=0.2.0")
