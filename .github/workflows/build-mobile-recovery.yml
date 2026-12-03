@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - feature/private-sofa-neural-node
+  pull_request:
+    branches:
+      - feature/neural-gateway-foundation
   workflow_dispatch:
 
 permissions:
