@@ -1,6 +1,6 @@
 services:
   model:
-    image: ollama/ollama:latest
+    image: ollama/ollama:${OLLAMA_VERSION:?Set OLLAMA_VERSION to a reviewed release tag}
     container_name: sofa-model
     restart: unless-stopped
     ports:
