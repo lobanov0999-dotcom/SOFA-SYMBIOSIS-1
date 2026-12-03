@@ -19,20 +19,21 @@ The server should not need to know the owner's real-world identity to serve infe
 ## Start the local model runtime
 
 1. Install Docker Engine and the Docker Compose plugin on a Linux server you control.
-2. Review `docker-compose.yml`.
-3. Start the runtime:
+2. Choose and set an exact, reviewed Ollama image version in your shell (do not use an unreviewed floating tag): `export OLLAMA_VERSION=<reviewed-version>`.
+3. Review `docker-compose.yml`.
+4. Start the runtime:
 
    ```sh
    docker compose up -d
    ```
 
-4. Pull a model only after reviewing its licence and hardware requirements. Example command (replace the placeholder with the exact model tag you chose):
+5. Pull a model only after reviewing its licence and hardware requirements. Example command (replace the placeholder with the exact model tag you chose):
 
    ```sh
    docker exec -it sofa-model ollama pull <MODEL_TAG>
    ```
 
-5. Test locally on the server:
+6. Test locally on the server:
 
    ```sh
    docker exec -it sofa-model ollama list
@@ -76,7 +77,7 @@ The Android app must connect only to the authenticated SOFA Gateway over the pri
 
 - No server has been provisioned or deployed.
 - No model has been selected, downloaded, or benchmarked.
-- The existing Gateway prototype currently targets the OpenAI Responses API; it does not yet implement an Ollama adapter.
+- The Gateway now has an Ollama adapter selected by default, but it has not yet been run against a real model. The optional OpenAI adapter remains available only when explicitly configured.
 - No Android network permission or direct network client has been added.
 - No private VPN, authentication, TLS endpoint, or production firewall has been configured.
 - No encrypted SOFA server memory store has been implemented.
