@@ -39,7 +39,7 @@ if readme.is_file():
         "# SOFA · SYMBIOSIS 1 — Android prototype 0.2.0",
         1,
     )
-    backup_note = "- Android cloud/device backup is disabled by default to keep the local journal on-device."
+    backup_note = "- Android Auto Backup is disabled by default; OEM device-to-device transfer behavior may vary."
     if backup_note not in readme_text:
         readme_text = readme_text.replace(
             "- The journal is stored in the app's private sandbox.",
