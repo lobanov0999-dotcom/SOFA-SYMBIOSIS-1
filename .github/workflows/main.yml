@@ -35,6 +35,9 @@ jobs:
           test -f SOFA_SYMBIOSIS_1/settings.gradle
           test -f SOFA_SYMBIOSIS_1/app/build.gradle
 
+      - name: Harden local data defaults and align release version
+        run: python3 engineering/android/prepare_project.py
+
       - name: Apply maintained gateway source overlay
         run: |
           APP="SOFA_SYMBIOSIS_1/app"
