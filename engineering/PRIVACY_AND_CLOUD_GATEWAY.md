@@ -10,9 +10,10 @@ The maintained Android overlay currently provides:
 - A fail-closed, in-memory capability gate. No capabilities are granted by default.
 - A local gateway that authorizes requests but does not itself execute them.
 - Local execution for status reads, notes, and journal export.
-- Cloud requests are explicitly denied with `Cloud execution is not implemented`.
+- Cloud requests are explicitly denied with `Cloud execution is not implemented`; the Android manifest has no `INTERNET` permission.
+- Saving a note and exporting the journal each require an explicit confirmation dialog. Grants are temporary and revoked immediately after the local operation.
 - Core updates are explicitly denied by the executor. A short-lived, single-use approval primitive exists, but there is not yet a complete owner-confirmation UI.
-- The journal adapter delegates to the existing SQLite `LocalStore`; this adapter does not encrypt the database.
+- The journal adapter delegates to the existing SQLite `LocalStore`; this adapter does not encrypt the database. The app now exposes a **Privacy and access** screen that tells the owner these limits and explains that choosing another app in Android Share transfers the exported text outside SOFA.
 - The CI hardening step sets Android `allowBackup=false`. This is a useful default, not a guarantee against every OEM/device-transfer mechanism or forensic access.
 
 CORE-10 behavior, thresholds, phase mapping, journal schema, and scheduler semantics are outside this workstream and must remain unchanged.
