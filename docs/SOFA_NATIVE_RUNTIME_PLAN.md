@@ -13,7 +13,7 @@ Status: isolated native-build preflight added; Android app integration is not ye
 - Build type: Release
 - KleidiAI: enabled for compatible Arm kernels; runtime dispatch remains the upstream implementation's responsibility.
 
-The version is pinned by tag in CI and the resolved commit SHA is stored in the build artifact. Do not silently move this pin to master.
+The version is pinned by tag in CI and the resolved commit SHA is stored in the build artifact. Do not silently move this pin to master. Android SDK packages are installed as separate sdkmanager package entries.
 
 ## Why a separate workflow
 
