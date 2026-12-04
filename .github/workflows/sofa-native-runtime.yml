@@ -6,7 +6,6 @@ on:
     branches: [sofa-local-brain-v0]
     paths:
       - ".github/workflows/sofa-native-runtime.yml"
-      - "docs/SOFA_NATIVE_RUNTIME_PLAN.md"
 
 permissions:
   contents: read
@@ -33,7 +32,12 @@ jobs:
       - name: Install Android native toolchain
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools;35 platforms;android-35 build-tools;35.0.0 cmake;3.31.6 ndk;29.0.14206865"
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            cmake;3.31.6
+            ndk;29.0.14206865
 
       - name: Resolve Android NDK
         run: |
