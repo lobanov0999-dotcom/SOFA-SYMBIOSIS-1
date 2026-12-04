@@ -38,16 +38,25 @@ jobs:
           test -s "$PROJECT/app/build.gradle"
           test -s "$PROJECT/app/src/main/cpp/sofa_jni.cpp"
 
-      - name: Diagnose model import references
+      - name: Apply verified model-import request-code fix
         if: steps.source.outputs.ready == 'true'
         working-directory: work/SOFA_SYMBIOSIS_1
         run: |
-          echo '=== MODEL_IMPORT_REQUEST references ==='
-          grep -R -n -C 4 --include='*.kt' 'MODEL_IMPORT_REQUEST' app/src || true
-          echo '=== model import / activity result declarations ==='
-          grep -R -n -E --include='*.kt' 'registerForActivityResult|StartActivityForResult|GetContent|OpenDocument|MODEL_IMPORT|REQUEST_CODE' app/src/main/java || true
-          echo '=== ChatActivity imports and companion objects ==='
-          sed -n '1,280p' app/src/main/java/com/sofa/symbiosis/ChatActivity.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/sofa/symbiosis/ChatActivity.kt")
+          s = p.read_text()
+          assert s.count("MODEL_IMPORT_REQUEST") == 2, "Unexpected model import request-code references"
+          assert "private val requestAudioPermission = 4107" in s, "Expected ChatActivity layout not found"
+          s = s.replace("MODEL_IMPORT_REQUEST", "requestModelImport")
+          s = s.replace(
+              "    private val requestAudioPermission = 4107",
+              "    private val requestAudioPermission = 4107\n    private val requestModelImport = 4108",
+              1,
+          )
+          p.write_text(s)
+          print("Applied requestModelImport=4108 to both document-picker call sites.")
+          PY
 
       - name: Set up Java 17
         if: steps.source.outputs.ready == 'true'
