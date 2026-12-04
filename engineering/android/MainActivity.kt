@@ -18,6 +18,7 @@ import java.util.UUID
 
 class MainActivity : Activity() {
     private lateinit var store: JournalRepository
+    private lateinit var continuousJournal: ContinuousJournal
     private lateinit var capabilityGate: CapabilityGate
     private lateinit var gatewayExecutor: LocalGatewayExecutor
     private var coreState = 0
@@ -37,6 +38,13 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = LocalStoreJournalRepository(LocalStore(this))
+        continuousJournal = ContinuousJournal(this)
+        val journalCheck = continuousJournal.verify()
+        if (journalCheck.valid) {
+            continuousJournal.append(UUID.randomUUID().toString(), "APP_STARTED", "verified_events=${journalCheck.events}")
+        } else {
+            android.util.Log.e("SOFA_JOURNAL", "Journal verification failed: ${journalCheck.reason}")
+        }
         capabilityGate = CapabilityGate()
         gatewayExecutor = LocalGatewayExecutor(LocalGateway(capabilityGate), store)
         coreState = store.getValue("core_state", "0").toIntOrNull() ?: 0
@@ -75,6 +83,7 @@ class MainActivity : Activity() {
             if (d.strategy != "HOLD") strategy = d.strategy
             coreState = d.coreState; ema = nextEma
             store.saveCycle(coreState, d.phase, sample, ema, strategy, d.explanation)
+            continuousJournal.append(UUID.randomUUID().toString(), "CORE_CYCLE_RECORDED", "state=$coreState;phase=${d.phase};density=$sample;ema=$ema;strategy=$strategy")
             store.putValue("core_state", coreState.toString())
             store.putValue("ema", ema.toString())
             store.putValue("strategy", strategy)
@@ -119,6 +128,7 @@ class MainActivity : Activity() {
                 executeWithTemporaryGrant(GatewayCapability.WRITE_LOCAL_NOTE, request, value) { result ->
                     when (result) {
                         is GatewayExecutionResult.NoteSaved -> {
+                            continuousJournal.append(UUID.randomUUID().toString(), "USER_NOTE_SAVED", "characters=${value.length}")
                             Toast.makeText(this, "Записано в локальную память", Toast.LENGTH_SHORT).show()
                             onSaved()
                         }
@@ -138,6 +148,7 @@ class MainActivity : Activity() {
                 val request = GatewayRequest(UUID.randomUUID().toString(), GatewayOperation.EXPORT_JOURNAL)
                 executeWithTemporaryGrant(GatewayCapability.EXPORT_LOCAL_JOURNAL, request) { result ->
                     if (result is GatewayExecutionResult.JournalExport) {
+                        continuousJournal.append(UUID.randomUUID().toString(), "JOURNAL_EXPORT_REQUESTED", "characters=${result.text.length}")
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_SUBJECT, "SOFA SYMBIOSIS — local journal")
@@ -176,6 +187,18 @@ class MainActivity : Activity() {
             else -> "Операция не выполнена"
         }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onStop() {
+        if (::continuousJournal.isInitialized) {
+            runCatching { continuousJournal.append(UUID.randomUUID().toString(), "APP_STOPPED", "lifecycle=onStop") }
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (::continuousJournal.isInitialized) continuousJournal.close()
+        super.onDestroy()
     }
 
     private fun refreshJournal() { journal.text = store.recent().ifEmpty { listOf("Пока нет записей.") }.joinToString("\n\n──────────\n\n") }
