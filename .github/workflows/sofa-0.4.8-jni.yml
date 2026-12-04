@@ -38,6 +38,17 @@ jobs:
           test -s "$PROJECT/app/build.gradle"
           test -s "$PROJECT/app/src/main/cpp/sofa_jni.cpp"
 
+      - name: Diagnose model import references
+        if: steps.source.outputs.ready == 'true'
+        working-directory: work/SOFA_SYMBIOSIS_1
+        run: |
+          echo '=== MODEL_IMPORT_REQUEST references ==='
+          grep -R -n -C 4 --include='*.kt' 'MODEL_IMPORT_REQUEST' app/src || true
+          echo '=== model import / activity result declarations ==='
+          grep -R -n -E --include='*.kt' 'registerForActivityResult|StartActivityForResult|GetContent|OpenDocument|MODEL_IMPORT|REQUEST_CODE' app/src/main/java || true
+          echo '=== ChatActivity imports and companion objects ==='
+          sed -n '1,280p' app/src/main/java/com/sofa/symbiosis/ChatActivity.kt
+
       - name: Set up Java 17
         if: steps.source.outputs.ready == 'true'
         uses: actions/setup-java@v4
