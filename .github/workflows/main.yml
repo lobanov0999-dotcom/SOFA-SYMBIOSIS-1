@@ -45,6 +45,7 @@ jobs:
           APP_PKG="$APP/src/main/java/com/sofa/symbiosis"
           mkdir -p "$APP_PKG" "$PKG"
           cp engineering/android/JournalRepository.kt "$APP_PKG/JournalRepository.kt"
+          cp engineering/android/ContinuousJournal.kt "$APP_PKG/ContinuousJournal.kt"
           cp engineering/android/CoreEngine.kt "$APP_PKG/CoreEngine.kt"
           cp engineering/android/MainActivity.kt "$APP_PKG/MainActivity.kt"
           cp engineering/android/CapabilityGate.kt "$PKG/CapabilityGate.kt"
