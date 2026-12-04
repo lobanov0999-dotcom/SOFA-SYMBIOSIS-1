@@ -56,6 +56,7 @@ jobs:
           cp engineering/android/CoreChangeApprovalGate.kt "$GATEWAY_PKG/CoreChangeApprovalGate.kt"
           cp engineering/android/LocalModelRuntime.kt "$RUNTIME_PKG/LocalModelRuntime.kt"
           cp engineering/android/LocalModelArtifactVerifier.kt "$RUNTIME_PKG/LocalModelArtifactVerifier.kt"
+          cp engineering/android/LocalModelFileImporter.kt "$RUNTIME_PKG/LocalModelFileImporter.kt"
           cp engineering/android/CloudModelProvider.kt "$RUNTIME_PKG/CloudModelProvider.kt"
           cp engineering/android/CloudConsentValidator.kt "$RUNTIME_PKG/CloudConsentValidator.kt"
 
