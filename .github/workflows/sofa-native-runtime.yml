@@ -1,4 +1,5 @@
 name: SOFA native runtime - llama.cpp Android
+# Toolchain package list uses comma-separated sdkmanager identifiers.
 
 on:
   workflow_dispatch:
