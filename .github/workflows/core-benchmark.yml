@@ -1,0 +1,45 @@
+name: SOFA CORE-10 Comparison
+
+on:
+  push:
+    branches:
+      - "experiment/**"
+      - "feature/**"
+  pull_request:
+    branches:
+      - main
+      - "feature/**"
+    paths:
+      - "core10_vs_binary.py"
+      - "test_core10_vs_binary.py"
+      - ".github/workflows/core-benchmark.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run deterministic comparison tests
+        run: python -m unittest -v test_core10_vs_binary
+      - name: Run ten workloads against both engines
+        run: |
+          mkdir -p reports
+          python core10_vs_binary.py --format markdown --repeats 7 --output reports/core10-vs-binary.md
+          cat reports/core10-vs-binary.md
+      - name: Upload comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOFA-CORE10-BINARY-REPORT
+          path: reports/core10-vs-binary.md
+          if-no-files-found: error
+          retention-days: 30
