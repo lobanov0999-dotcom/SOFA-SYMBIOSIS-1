@@ -2,7 +2,7 @@ name: SOFA SYMBIOSIS 1 - Android APK
 
 on:
   push:
-    branches: [main, 'feature/**', 'hardening/**']
+    branches: [main, 'hardening/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
