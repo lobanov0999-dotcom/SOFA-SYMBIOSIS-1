@@ -80,6 +80,10 @@ jobs:
         run: |
           mkdir -p native-dist/arm64-v8a
           find build/arm64-v8a -type f -name '*.so' -exec cp -v {} native-dist/arm64-v8a/ \;
+          # libc++_shared is a runtime dependency and must ship with the APK.
+          CXX_RUNTIME="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+          test -s "$CXX_RUNTIME"
+          cp -v "$CXX_RUNTIME" native-dist/arm64-v8a/libc++_shared.so
           test -s native-dist/arm64-v8a/libllama.so
           {
             echo "llama.cpp commit: ${LLAMA_CPP_REF}"
@@ -94,6 +98,8 @@ jobs:
           file native-dist/arm64-v8a/*.so | tee native-dist/ELF-FILE-REPORT.txt
           readelf -h native-dist/arm64-v8a/libllama.so | grep -E 'Class:|Machine:' | tee native-dist/ELF-HEADER.txt
           readelf -d native-dist/arm64-v8a/libllama.so | grep NEEDED | tee native-dist/NEEDED-LIBRARIES.txt
+          grep -q 'libc++_shared.so' native-dist/NEEDED-LIBRARIES.txt
+          test -s native-dist/arm64-v8a/libc++_shared.so
 
       - name: Upload ARM64 native artifact
         uses: actions/upload-artifact@v4
