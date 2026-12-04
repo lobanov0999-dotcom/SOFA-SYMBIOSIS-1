@@ -49,6 +49,7 @@ jobs:
           cp engineering/android/ContinuousJournal.kt "$APP_PKG/ContinuousJournal.kt"
           cp engineering/android/CoreEngine.kt "$APP_PKG/CoreEngine.kt"
           cp engineering/android/MainActivity.kt "$APP_PKG/MainActivity.kt"
+          cp engineering/android/DeviceProfile.kt "$APP_PKG/DeviceProfile.kt"
           cp engineering/android/CapabilityGate.kt "$GATEWAY_PKG/CapabilityGate.kt"
           cp engineering/android/LocalGateway.kt "$GATEWAY_PKG/LocalGateway.kt"
           cp engineering/android/LocalGatewayExecutor.kt "$GATEWAY_PKG/LocalGatewayExecutor.kt"
