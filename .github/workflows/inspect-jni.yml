@@ -1,0 +1,45 @@
+name: Inspect SOFA JNI source archive
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip'
+      - '.github/workflows/inspect-jni.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify and list JNI archive
+        run: |
+          set -euo pipefail
+          ARCHIVE="SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          unzip -Z1 "$ARCHIVE" | tee jni-archive-file-list.txt
+          echo "Archive bytes: $(stat -c%s "$ARCHIVE")"
+          echo "Top-level entries:"
+          unzip -Z1 "$ARCHIVE" | awk -F/ 'NF {print $1}' | sort -u
+          echo "Gradle entry points:"
+          unzip -Z1 "$ARCHIVE" | grep -E '(^|/)(settings\.gradle(\.kts)?|build\.gradle(\.kts)?|gradlew)$' || true
+          echo "Android manifests:"
+          unzip -Z1 "$ARCHIVE" | grep -E '(^|/)AndroidManifest\.xml$' || true
+          echo "Native build files:"
+          unzip -Z1 "$ARCHIVE" | grep -E '(^|/)(CMakeLists\.txt|Android\.mk|Application\.mk)$' || true
+
+      - name: Upload archive inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOFA-JNI-ARCHIVE-INVENTORY
+          path: jni-archive-file-list.txt
+          if-no-files-found: error
+          retention-days: 7
