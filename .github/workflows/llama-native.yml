@@ -1,0 +1,94 @@
+name: SOFA llama.cpp Android ARM64 native build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/llama-native.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sofa-llama-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LLAMA_CPP_REF: a4e5552dbbb8128d5a3335b7dafba40a45a24eac
+  ANDROID_NDK_VERSION: 27.2.12479018
+  ANDROID_PLATFORM: 26
+
+jobs:
+  build-arm64:
+    name: Build llama.cpp for arm64-v8a
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned NDK and CMake
+        shell: bash
+        run: |
+          sdkmanager "ndk;${ANDROID_NDK_VERSION}" "cmake;3.31.6"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Checkout pinned llama.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: ${{ env.LLAMA_CPP_REF }}
+          path: third_party/llama.cpp
+          persist-credentials: false
+
+      - name: Configure Android ARM64 build
+        shell: bash
+        run: |
+          cmake -S third_party/llama.cpp -B build/arm64-v8a \
+            -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_VERSION=${ANDROID_PLATFORM} \
+            -DANDROID_PLATFORM=android-${ANDROID_PLATFORM} \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_STL=c++_shared \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_LLAMAFILE=OFF \
+            -DGGML_BACKEND_DL=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_SERVER=OFF \
+            -DLLAMA_CURL=OFF \
+            -DLLAMA_BUILD_COMMON=OFF \
+            -DBUILD_SHARED_LIBS=ON
+
+      - name: Compile native libraries
+        run: cmake --build build/arm64-v8a --config Release --parallel 2
+
+      - name: Collect and verify shared libraries
+        shell: bash
+        run: |
+          mkdir -p native-dist/arm64-v8a
+          find build/arm64-v8a -type f -name '*.so' -exec cp -v {} native-dist/arm64-v8a/ \;
+          test -s native-dist/arm64-v8a/libllama.so
+          {
+            echo "llama.cpp commit: ${LLAMA_CPP_REF}"
+            echo "ABI: arm64-v8a"
+            echo "Android API: ${ANDROID_PLATFORM}"
+            echo "NDK: ${ANDROID_NDK_VERSION}"
+            echo "CMake: 3.31.6"
+            echo "Build: Release; OpenMP=OFF; GGML_NATIVE=OFF; BACKEND_DL=OFF"
+            echo
+            sha256sum native-dist/arm64-v8a/*.so
+          } | tee native-dist/BUILD-MANIFEST.txt
+          file native-dist/arm64-v8a/*.so | tee native-dist/ELF-FILE-REPORT.txt
+          readelf -h native-dist/arm64-v8a/libllama.so | grep -E 'Class:|Machine:' | tee native-dist/ELF-HEADER.txt
+          readelf -d native-dist/arm64-v8a/libllama.so | grep NEEDED | tee native-dist/NEEDED-LIBRARIES.txt
+
+      - name: Upload ARM64 native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sofa-llama-arm64-${{ github.sha }}
+          path: native-dist/
+          if-no-files-found: error
+          retention-days: 14
