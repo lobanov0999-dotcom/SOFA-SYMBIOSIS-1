@@ -22,3 +22,5 @@ jobs:
           path: exported/SOFA_SYMBIOSIS_1
           if-no-files-found: error
           retention-days: 2
+
+# Triggered by a follow-up commit after the workflow is registered.
