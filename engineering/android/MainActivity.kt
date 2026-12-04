@@ -19,6 +19,7 @@ import java.util.UUID
 class MainActivity : Activity() {
     private lateinit var store: JournalRepository
     private lateinit var continuousJournal: ContinuousJournal
+    private var journalHealthy = true
     private lateinit var capabilityGate: CapabilityGate
     private lateinit var gatewayExecutor: LocalGatewayExecutor
     private var coreState = 0
@@ -40,10 +41,11 @@ class MainActivity : Activity() {
         store = LocalStoreJournalRepository(LocalStore(this))
         continuousJournal = ContinuousJournal(this)
         val journalCheck = continuousJournal.verify()
-        if (journalCheck.valid) {
-            continuousJournal.append(UUID.randomUUID().toString(), "APP_STARTED", "verified_events=${journalCheck.events}")
+        journalHealthy = journalCheck.valid
+        if (journalHealthy) {
+            recordAudit("APP_STARTED", "verified_events=${journalCheck.events}")
         } else {
-            android.util.Log.e("SOFA_JOURNAL", "Journal verification failed: ${journalCheck.reason}")
+            android.util.Log.e("SOFA_JOURNAL", "Journal verification failed; writes paused: ${journalCheck.reason}")
         }
         capabilityGate = CapabilityGate()
         gatewayExecutor = LocalGatewayExecutor(LocalGateway(capabilityGate), store)
@@ -83,7 +85,7 @@ class MainActivity : Activity() {
             if (d.strategy != "HOLD") strategy = d.strategy
             coreState = d.coreState; ema = nextEma
             store.saveCycle(coreState, d.phase, sample, ema, strategy, d.explanation)
-            continuousJournal.append(UUID.randomUUID().toString(), "CORE_CYCLE_RECORDED", "state=$coreState;phase=${d.phase};density=$sample;ema=$ema;strategy=$strategy")
+            recordAudit("CORE_CYCLE_RECORDED", "state=$coreState;phase=${d.phase};density=$sample;ema=$ema;strategy=$strategy")
             store.putValue("core_state", coreState.toString())
             store.putValue("ema", ema.toString())
             store.putValue("strategy", strategy)
@@ -128,7 +130,7 @@ class MainActivity : Activity() {
                 executeWithTemporaryGrant(GatewayCapability.WRITE_LOCAL_NOTE, request, value) { result ->
                     when (result) {
                         is GatewayExecutionResult.NoteSaved -> {
-                            continuousJournal.append(UUID.randomUUID().toString(), "USER_NOTE_SAVED", "characters=${value.length}")
+                            recordAudit("USER_NOTE_SAVED", "characters=${value.length}")
                             Toast.makeText(this, "Записано в локальную память", Toast.LENGTH_SHORT).show()
                             onSaved()
                         }
@@ -148,7 +150,7 @@ class MainActivity : Activity() {
                 val request = GatewayRequest(UUID.randomUUID().toString(), GatewayOperation.EXPORT_JOURNAL)
                 executeWithTemporaryGrant(GatewayCapability.EXPORT_LOCAL_JOURNAL, request) { result ->
                     if (result is GatewayExecutionResult.JournalExport) {
-                        continuousJournal.append(UUID.randomUUID().toString(), "JOURNAL_EXPORT_REQUESTED", "characters=${result.text.length}")
+                        recordAudit("JOURNAL_EXPORT_REQUESTED", "characters=${result.text.length}")
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_SUBJECT, "SOFA SYMBIOSIS — local journal")
@@ -191,7 +193,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         if (::continuousJournal.isInitialized) {
-            runCatching { continuousJournal.append(UUID.randomUUID().toString(), "APP_STOPPED", "lifecycle=onStop") }
+            runCatching { recordAudit("APP_STOPPED", "lifecycle=onStop") }
         }
         super.onStop()
     }
@@ -199,6 +201,13 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (::continuousJournal.isInitialized) continuousJournal.close()
         super.onDestroy()
+    }
+
+    private fun recordAudit(type: String, metadata: String = "") {
+        if (journalHealthy && ::continuousJournal.isInitialized) {
+            runCatching { continuousJournal.append(UUID.randomUUID().toString(), type, metadata) }
+                .onFailure { android.util.Log.e("SOFA_JOURNAL", "Audit append failed", it) }
+        }
     }
 
     private fun refreshJournal() { journal.text = store.recent().ifEmpty { listOf("Пока нет записей.") }.joinToString("\n\n──────────\n\n") }
