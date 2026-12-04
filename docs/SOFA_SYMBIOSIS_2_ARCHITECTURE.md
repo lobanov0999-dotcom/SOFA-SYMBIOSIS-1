@@ -13,7 +13,7 @@ These are separate model/runtime instances coordinated by a gateway. They are no
 
 ## Non-negotiable invariants
 
-1. Preserve the existing CORE-9 implementation and its tests. No core algorithm changes in this project phase.
+1. Preserve the existing CORE-10 implementation and its tests. No core algorithm changes in this project phase.
 2. Local-first privacy: device data stays on device unless a specific operation is approved for cloud transfer.
 3. Explicit permissions for microphone, camera, files, notifications, and device actions.
 4. High-impact actions require confirmation. No silent sending, deleting, purchasing, posting, or changing device settings.
@@ -65,7 +65,7 @@ A single conversation timeline is presented to the user. Messages and memory ite
 ## Delivery milestones
 
 ### M0 — Audit and preserve
-Inspect current Android source, manifest, storage schema, CORE-9, tests, and build workflow. Establish baseline tests before edits.
+Inspect current Android source, manifest, storage schema, CORE-10, tests, and build workflow. Establish baseline tests before edits.
 
 ### M1 — Runtime shell
 Add status model for LOCAL_ONLY / CLOUD_READY / CLOUD_ACTIVE / OFFLINE / ERROR; no model-provider dependency yet.
@@ -95,7 +95,7 @@ Offline, airplane-mode, process-death, reboot, low-memory, network-loss, sync-co
 - No media or memory is uploaded without explicit consent for that operation.
 - Cloud outage does not damage local history.
 - Model/runtime status is visible and accurate.
-- CORE-9 regression tests remain unchanged and pass.
+- CORE-10 regression tests remain unchanged and pass.
 - Device actions are allow-listed, permission-gated, and auditable.
 - No claim of continuous background execution beyond Android guarantees.
 
@@ -103,7 +103,7 @@ Offline, airplane-mode, process-death, reboot, low-memory, network-loss, sync-co
 
 These must be resolved by inspecting the actual source and benchmarking the target device:
 - Existing package/application ID and module layout.
-- Current CORE-9 interfaces and persistence schema.
+- Current CORE-10 interfaces and persistence schema.
 - Local inference runtime and model size/quantization.
 - Cloud provider/model and secure backend deployment.
 - Supported Android audio/video APIs and target SDK constraints.
