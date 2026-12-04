@@ -15,17 +15,21 @@ env:
 
 jobs:
   build:
-    # The source archive is added to the repository as a separate upload.
-    if: ${{ hashFiles('SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip') != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify and extract 0.4.8 source
+      - name: Check and extract 0.4.8 source
+        id: source
         run: |
-          test -s SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip
+          if [ ! -s SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Waiting for SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip at repository root."
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
           unzip -t SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip
           mkdir -p work
           unzip -q SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip -d work
@@ -33,29 +37,33 @@ jobs:
           test -s "$PROJECT/settings.gradle"
           test -s "$PROJECT/app/build.gradle"
           test -s "$PROJECT/app/src/main/cpp/sofa_jni.cpp"
-          echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
 
       - name: Set up Java 17
+        if: steps.source.outputs.ready == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle 8.9
+        if: steps.source.outputs.ready == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Install Android SDK, NDK and CMake
+        if: steps.source.outputs.ready == 'true'
         uses: android-actions/setup-android@v3
 
       - name: Install pinned native toolchain
+        if: steps.source.outputs.ready == 'true'
         run: |
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
             "ndk;${ANDROID_NDK_VERSION}" "cmake;3.31.6"
           echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
 
       - name: Checkout pinned llama.cpp headers and source
+        if: steps.source.outputs.ready == 'true'
         uses: actions/checkout@v4
         with:
           repository: ggml-org/llama.cpp
@@ -64,6 +72,7 @@ jobs:
           persist-credentials: false
 
       - name: Build pinned llama.cpp ARM64 libraries
+        if: steps.source.outputs.ready == 'true'
         working-directory: work/SOFA_SYMBIOSIS_1
         run: |
           cmake -S third_party/llama.cpp -B build/llama-android-arm64 \
@@ -89,6 +98,7 @@ jobs:
           sha256sum "$DEST"/*.so | tee build/native-sha256.txt
 
       - name: Run tests and assemble JNI APK
+        if: steps.source.outputs.ready == 'true'
         working-directory: work/SOFA_SYMBIOSIS_1
         run: |
           gradle --no-daemon clean testDebugUnitTest assembleDebug
@@ -105,12 +115,14 @@ jobs:
           fi
 
       - name: Verify APK signature
+        if: steps.source.outputs.ready == 'true'
         working-directory: work/SOFA_SYMBIOSIS_1
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK and native checksums
+        if: steps.source.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: SOFA-SYMBIOSIS-0.4.8-LOCAL-LLAMA-JNI
