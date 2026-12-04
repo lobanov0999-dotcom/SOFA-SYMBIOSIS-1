@@ -27,17 +27,17 @@ jobs:
           echo "--- MEMORY ---"
           grep -E 'MemTotal|MemAvailable' /proc/meminfo
           echo "--- POWER COUNTERS ---"
-          if compgen -G '/sys/class/powercap/**/energy_uj' > /dev/null; then
-            find /sys/class/powercap -name energy_uj -o -name max_energy_range_uj | xargs -r -n1 sh -c 'echo "$0"; cat "$0" 2>/dev/null || true'
+          if [ -d /sys/class/powercap ]; then
+            find /sys/class/powercap -type f \\( -name energy_uj -o -name max_energy_range_uj \\) -print -exec sh -c 'cat "$1" 2>/dev/null || true' _ {} \\;
           else
-            echo "No readable powercap energy counter exposed to this VM."
+            echo "No powercap interface exposed to this VM."
           fi
           echo "--- PERF ---"
           if command -v perf >/dev/null 2>&1; then perf stat -e cycles,instructions,task-clock true 2>&1 || true; else echo "perf unavailable"; fi
       - name: Compile native C++ benchmark
         run: g++ -O3 -march=native -std=c++17 -pthread server_cpu_benchmark.cpp -o server_cpu_benchmark
       - name: Run native comparison
-        run: ./server_cpu_benchmark 500000 | tee server-cpu-results.csv
+        run: ./server_cpu_benchmark 10000000 3 | tee server-cpu-results.csv
       - uses: actions/upload-artifact@v4
         with:
           name: server-cpu-results-${{ matrix.arch_label }}
