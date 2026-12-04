@@ -68,6 +68,8 @@ jobs:
             -DLLAMA_BUILD_SERVER=OFF \
             -DLLAMA_CURL=OFF \
             -DLLAMA_BUILD_COMMON=OFF \
+            -DLLAMA_BUILD_TOOLS=OFF \
+            -DLLAMA_BUILD_APP=OFF \
             -DBUILD_SHARED_LIBS=ON
 
       - name: Compile native libraries
