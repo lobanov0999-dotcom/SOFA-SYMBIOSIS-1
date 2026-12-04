@@ -14,6 +14,7 @@ import com.sofa.symbiosis.gateway.GatewayOperation
 import com.sofa.symbiosis.gateway.GatewayRequest
 import com.sofa.symbiosis.gateway.LocalGateway
 import com.sofa.symbiosis.gateway.LocalGatewayExecutor
+import com.sofa.symbiosis.runtime.LocalModelFileImporter
 import java.util.UUID
 
 class MainActivity : Activity() {
@@ -29,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var journal: TextView
     private lateinit var density: SeekBar
     private lateinit var densityLabel: TextView
+    private lateinit var modelStatus: TextView
 
     private val bg = Color.rgb(16, 21, 34)
     private val panel = Color.rgb(27, 35, 53)
@@ -97,7 +99,14 @@ class MainActivity : Activity() {
         content.addView(text("Устройство для локального ИИ", 19, ink, true).apply { setPadding(0, 22, 0, 8) })
         val deviceProfile = text(DeviceProfile.read(this).formatForDisplay(), 12, muted, false)
         content.addView(card(deviceProfile))
-        content.addView(text("Локальная модель пока не подключена. Диагностика только считывает характеристики устройства.", 11, muted, false).apply { setPadding(0, 4, 0, 8) })
+        content.addView(text("Импорт локальной модели", 16, ink, true).apply { setPadding(0, 14, 0, 4) })
+        modelStatus = text(
+            if (java.io.File(filesDir, "models/local-model.gguf").isFile) "GGUF-файл уже импортирован в закрытое хранилище SOFA." else "Модель не импортирована.",
+            12, muted, false
+        )
+        content.addView(card(modelStatus))
+        content.addView(button("Выбрать файл GGUF на телефоне") { chooseLocalModelFile() })
+        content.addView(text("Импорт копирует файл в закрытое хранилище приложения, проверяет заголовок GGUF и считает SHA-256. Сеть не используется.", 11, muted, false).apply { setPadding(0, 4, 0, 8) })
 
         content.addView(text("Память", 19, ink, true).apply { setPadding(0, 22, 0, 8) })
         val noteInput = EditText(this).apply {
@@ -123,6 +132,36 @@ class MainActivity : Activity() {
         content.addView(text("Версия 0.2 • Локальный шлюз • Сетевой доступ не включён", 11, muted, false).apply { setPadding(0, 20, 0, 8) })
         setContentView(root)
         refreshJournal()
+    }
+
+    private fun chooseLocalModelFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/x-gguf"))
+        }
+        startActivityForResult(intent, REQUEST_IMPORT_MODEL)
+    }
+
+    @Deprecated("Uses the platform document picker for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_IMPORT_MODEL || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        modelStatus.text = "Импортирую файл…"
+        Thread {
+            val outcome = runCatching { LocalModelFileImporter.import(this, uri) }
+            runOnUiThread {
+                outcome.onSuccess { imported ->
+                    val sizeMiB = imported.sizeBytes / (1024.0 * 1024.0)
+                    modelStatus.text = "Импортирован: ${imported.originalName}\nРазмер: %.1f MiB\nSHA-256: %s\nФайл хранится внутри SOFA.".format(sizeMiB, imported.sha256)
+                    Toast.makeText(this, "GGUF скопирован и проверен", Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    modelStatus.text = "Импорт не выполнен: ${error.message ?: "ошибка файла"}"
+                    Toast.makeText(this, modelStatus.text, Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     private fun confirmSaveNote(value: String, onSaved: () -> Unit) {
@@ -214,6 +253,8 @@ class MainActivity : Activity() {
                 .onFailure { android.util.Log.e("SOFA_JOURNAL", "Audit append failed", it) }
         }
     }
+
+    companion object { private const val REQUEST_IMPORT_MODEL = 4102 }
 
     private fun refreshJournal() { journal.text = store.recent().ifEmpty { listOf("Пока нет записей.") }.joinToString("\n\n──────────\n\n") }
 
