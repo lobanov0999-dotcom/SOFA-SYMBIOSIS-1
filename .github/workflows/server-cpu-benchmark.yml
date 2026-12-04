@@ -1,0 +1,44 @@
+name: Native server CPU benchmark
+on:
+  push:
+    branches: [experiment/server-cpu-native]
+  pull_request:
+    branches: [experiment/server-cpu-native]
+  workflow_dispatch:
+jobs:
+  benchmark:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch_label: x86_64
+          - runner: ubuntu-24.04-arm
+            arch_label: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Identify server CPU and energy counters
+        shell: bash
+        run: |
+          echo "RUNNER_ARCH=$RUNNER_ARCH"
+          uname -a
+          lscpu
+          echo "--- MEMORY ---"
+          grep -E 'MemTotal|MemAvailable' /proc/meminfo
+          echo "--- POWER COUNTERS ---"
+          if compgen -G '/sys/class/powercap/**/energy_uj' > /dev/null; then
+            find /sys/class/powercap -name energy_uj -o -name max_energy_range_uj | xargs -r -n1 sh -c 'echo "$0"; cat "$0" 2>/dev/null || true'
+          else
+            echo "No readable powercap energy counter exposed to this VM."
+          fi
+          echo "--- PERF ---"
+          if command -v perf >/dev/null 2>&1; then perf stat -e cycles,instructions,task-clock true 2>&1 || true; else echo "perf unavailable"; fi
+      - name: Compile native C++ benchmark
+        run: g++ -O3 -march=native -std=c++17 -pthread server_cpu_benchmark.cpp -o server_cpu_benchmark
+      - name: Run native comparison
+        run: ./server_cpu_benchmark 500000 | tee server-cpu-results.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-cpu-results-${{ matrix.arch_label }}
+          path: server-cpu-results.csv
