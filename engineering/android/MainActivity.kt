@@ -94,6 +94,11 @@ class MainActivity : Activity() {
         }
         content.addView(run)
 
+        content.addView(text("Устройство для локального ИИ", 19, ink, true).apply { setPadding(0, 22, 0, 8) })
+        val deviceProfile = text(DeviceProfile.read(this).formatForDisplay(), 12, muted, false)
+        content.addView(card(deviceProfile))
+        content.addView(text("Локальная модель пока не подключена. Диагностика только считывает характеристики устройства.", 11, muted, false).apply { setPadding(0, 4, 0, 8) })
+
         content.addView(text("Память", 19, ink, true).apply { setPadding(0, 22, 0, 8) })
         val noteInput = EditText(this).apply {
             hint = "Записать наблюдение или результат…"; setHintTextColor(muted); setTextColor(ink)
