@@ -66,10 +66,23 @@ object LocalModelFileImporter {
             require(total >= 4L && firstFour.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))) {
                 "Selected file is not a GGUF model (missing GGUF header)"
             }
-            if (target.exists() && !target.delete()) {
-                throw IllegalStateException("Cannot replace previous imported model")
+            // Preserve the previous model until the new copy has passed header validation.
+            val backup = File(modelsDir, "local-model.gguf.previous")
+            if (backup.exists() && !backup.delete()) {
+                throw IllegalStateException("Cannot clear previous model backup")
             }
-            if (!temp.renameTo(target)) throw IllegalStateException("Cannot finalize model import")
+            val hadPrevious = target.exists()
+            if (hadPrevious && !target.renameTo(backup)) {
+                throw IllegalStateException("Cannot safely stage previous model")
+            }
+            if (!temp.renameTo(target)) {
+                if (hadPrevious) backup.renameTo(target)
+                throw IllegalStateException("Cannot finalize model import; previous model was preserved")
+            }
+            if (backup.exists() && !backup.delete()) {
+                // The new model is valid and active; a stale backup is safe to remove later.
+                android.util.Log.w("SOFA_MODEL", "Could not remove previous model backup")
+            }
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
             return ImportedModelFile(target, originalName, total, hash)
         } catch (error: Exception) {
