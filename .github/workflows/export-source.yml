@@ -1,0 +1,25 @@
+name: Temporary source export
+on:
+  push:
+    branches: [tooling/export-source]
+permissions:
+  contents: read
+  actions: write
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source archive
+        run: |
+          test -s SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip
+          unzip -t SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip
+          mkdir -p exported
+          unzip -q SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip -d exported
+          test -s exported/SOFA_SYMBIOSIS_1/app/src/main/java/com/sofa/symbiosis/ChatActivity.kt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOFA-0.4.8-SOURCE-EXPORT
+          path: exported/SOFA_SYMBIOSIS_1
+          if-no-files-found: error
+          retention-days: 2
