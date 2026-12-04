@@ -55,7 +55,13 @@ jobs:
               1,
           )
           p.write_text(s)
-          print("Applied requestModelImport=4108 to both document-picker call sites.")
+          gradle_file = Path("app/build.gradle")
+          g = gradle_file.read_text()
+          marker = 'applicationIdSuffix ".jni"'
+          if marker not in g:
+              g += """\n\n// Keep the JNI build installable alongside any earlier SOFA build.\nandroid {\n    buildTypes {\n        debug {\n            applicationIdSuffix ".jni"\n        }\n    }\n}\n"""
+              gradle_file.write_text(g)
+          print("Applied requestModelImport=4108 and isolated JNI debug package id.")
           PY
 
       - name: Set up Java 17
