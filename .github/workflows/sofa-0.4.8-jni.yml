@@ -54,6 +54,9 @@ jobs:
       - name: Install Android SDK, NDK and CMake
         if: steps.source.outputs.ready == 'true'
         uses: android-actions/setup-android@v3
+        with:
+          # "tools" is a retired SDK package and makes setup-android fail.
+          packages: platform-tools
 
       - name: Install pinned native toolchain
         if: steps.source.outputs.ready == 'true'
