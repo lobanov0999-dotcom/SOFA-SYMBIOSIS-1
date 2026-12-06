@@ -3,7 +3,6 @@ package com.sofa.symbiosis.gateway
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 data class SofaMailboxMessage(
     val id: Long,
