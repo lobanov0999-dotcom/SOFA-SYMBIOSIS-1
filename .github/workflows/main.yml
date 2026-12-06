@@ -58,6 +58,7 @@ jobs:
           cp engineering/android/LocalGatewayExecutor.kt "$PKG/LocalGatewayExecutor.kt"
           cp engineering/android/CoreChangeApprovalGate.kt "$PKG/CoreChangeApprovalGate.kt"
           cp engineering/android/SofaLinkProtocol.kt "$PKG/SofaLinkProtocol.kt"
+          cp engineering/android/SofaRelayTransport.kt "$PKG/SofaRelayTransport.kt"
           TEST="$APP/src/test/java/com/sofa/symbiosis/gateway"
           mkdir -p "$TEST"
           cp engineering/android/CapabilityGateTest.kt "$TEST/CapabilityGateTest.kt"
