@@ -20,6 +20,10 @@ import com.sofa.symbiosis.gateway.SofaLinkEnvelope
 import com.sofa.symbiosis.gateway.SofaLinkKind
 import com.sofa.symbiosis.gateway.SofaLinkPrivacy
 import com.sofa.symbiosis.gateway.SofaRelayTransport
+import com.sofa.symbiosis.gateway.SofaMailboxClient
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 import java.io.ByteArrayOutputStream
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -31,6 +35,10 @@ class SofaChatActivity : Activity() {
     private lateinit var transcript: TextView
     private lateinit var scroll: ScrollView
     private lateinit var composer: EditText
+    private var mailboxEndpoint: String? = null
+    private var mailboxToken: String? = null
+    private var mailboxExecutor: ScheduledExecutorService? = null
+    @Volatile private var mailboxPolling = false
 
     private val bg = Color.rgb(16, 21, 34)
     private val panel = Color.rgb(27, 35, 53)
@@ -47,7 +55,12 @@ class SofaChatActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::store.isInitialized && ::transcript.isInitialized) refreshTranscript()
+        if (::store.isInitialized && ::transcript.isInitialized) { refreshTranscript(); startMailboxPolling() }
+    }
+
+    override fun onPause() {
+        stopMailboxPolling()
+        super.onPause()
     }
 
     private fun buildUi() {
@@ -91,6 +104,8 @@ class SofaChatActivity : Activity() {
         }
         root.addView(composer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
         root.addView(actionButton("Отправить в локальный чат") { sendLocalMessage() })
+        root.addView(actionButton("Включить автообмен с ChatGPT (пока чат открыт)") { configureMailbox() })
+        root.addView(actionButton("Отправить ответ Софы через мост") { sendMailboxReply() })
         root.addView(actionButton("Передать контекст через HTTPS-релей") { configureRelayAndSend() })
         root.addView(actionButton("Передать через меню Android") { confirmShareConversation() })
         root.addView(actionButton("Импортировать текстовый файл / ответ") { openTextFile() })
@@ -217,6 +232,108 @@ class SofaChatActivity : Activity() {
                     }
                 }.onFailure {
                     Toast.makeText(this, it.message ?: "Не удалось связаться с релеем", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+
+    /**
+     * Mobile mailbox mode: poll only while this chat screen is visible.
+     * The phone token stays in memory for this Activity session; only the cursor is persisted.
+     */
+    private fun configureMailbox() {
+        val endpoint = EditText(this).apply {
+            hint = "https://your-worker.workers.dev"
+            setSingleLine(true)
+        }
+        val token = EditText(this).apply {
+            hint = "PHONE_TOKEN"
+            inputType = 129
+            setSingleLine(true)
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 8, 28, 0)
+            addView(endpoint)
+            addView(token, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Автоматический мобильный мост")
+            .setMessage("Вставь HTTPS-адрес Cloudflare Worker и отдельный PHONE_TOKEN. Пока открыт этот чат, SOFA будет проверять входящие сообщения каждые 5 секунд. Токен не сохраняется на диске.")
+            .setView(fields)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Подключить") { _, _ ->
+                runCatching {
+                    mailboxEndpoint = SofaMailboxClient.validateBaseUrl(endpoint.text.toString())
+                    mailboxToken = token.text.toString().trim().also { require(it.isNotBlank()) { "Нужен PHONE_TOKEN" } }
+                    startMailboxPolling()
+                }.onFailure {
+                    mailboxEndpoint = null
+                    mailboxToken = null
+                    Toast.makeText(this, it.message ?: "Не удалось настроить мост", Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
+    private fun startMailboxPolling() {
+        val endpoint = mailboxEndpoint ?: return
+        val token = mailboxToken ?: return
+        if (mailboxPolling || isFinishing) return
+        mailboxPolling = true
+        val executor = Executors.newSingleThreadScheduledExecutor()
+        mailboxExecutor = executor
+        executor.scheduleWithFixedDelay({
+            try {
+                val prefs = getSharedPreferences("sofa_mailbox_cursor", MODE_PRIVATE)
+                var cursor = prefs.getLong("inbox_after_id", 0L)
+                val messages = SofaMailboxClient.poll(endpoint, token, cursor)
+                if (messages.isNotEmpty()) {
+                    messages.forEach { message ->
+                        store.add("external", "ChatGPT → Софа:\\n" + message.text)
+                        if (message.id > cursor) cursor = message.id
+                    }
+                    prefs.edit().putLong("inbox_after_id", cursor).apply()
+                    runOnUiThread {
+                        refreshTranscript()
+                        Toast.makeText(this, "Получено сообщений: " + messages.size, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (error: Exception) {
+                // Avoid repeated noisy notifications; the next polling cycle retries.
+            }
+        }, 0, 5, TimeUnit.SECONDS)
+    }
+
+    private fun stopMailboxPolling() {
+        mailboxPolling = false
+        mailboxExecutor?.shutdownNow()
+        mailboxExecutor = null
+    }
+
+    private fun sendMailboxReply() {
+        val endpoint = mailboxEndpoint
+        val token = mailboxToken
+        val body = composer.text.toString().trim()
+        if (endpoint == null || token == null) {
+            Toast.makeText(this, "Сначала включи автообмен", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (body.isBlank()) {
+            Toast.makeText(this, "Напиши ответ Софы в поле сообщения", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Thread {
+            val result = runCatching { SofaMailboxClient.postReply(endpoint, token, body) }
+            runOnUiThread {
+                result.onSuccess {
+                    runCatching { store.add("sofa", body) }
+                    composer.setText("")
+                    refreshTranscript()
+                    Toast.makeText(this, "Ответ отправлен в ChatGPT", Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    Toast.makeText(this, it.message ?: "Не удалось отправить ответ", Toast.LENGTH_LONG).show()
                 }
             }
         }.start()
