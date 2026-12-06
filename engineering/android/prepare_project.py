@@ -84,6 +84,6 @@ if not any(node.get(android_ns + "name") == ".SofaChatActivity" for node in appl
     raise SystemExit("Verification failed: SofaChatActivity is not registered")
 verified_gradle = gradle.read_text(encoding="utf-8")
 if "versionCode 3" not in verified_gradle or "versionName '0.3.0'" not in verified_gradle:
-    raise SystemExit("Verification failed: app version must be 0.2.0 (code 2)")
+    raise SystemExit("Verification failed: app version must be 0.3.0 (code 3)")
 
 print("Project hardening verified: allowBackup=false, versionCode=3, versionName=0.3.0")
