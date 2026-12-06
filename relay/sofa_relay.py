@@ -63,8 +63,8 @@ def validate_request(envelope: object, now: dt.datetime | None = None) -> dict:
         raise ValueError("invalid message or conversation ID")
     if envelope.get("from") != "android-local" or envelope.get("to") != "cloud-runtime":
         raise ValueError("invalid route")
-    if envelope.get("kind") != "CHAT_REQUEST":
-        raise ValueError("unsupported message kind")
+    if envelope.get("kind") != "CHAT_REQUEST" or envelope.get("correlationId") is not None:
+        raise ValueError("unsupported message kind or correlation")
     if envelope.get("privacy") != "CLOUD_ALLOWED":
         raise ValueError("local-only content is forbidden")
     approval = envelope.get("approvalRef")
@@ -79,7 +79,7 @@ def validate_request(envelope: object, now: dt.datetime | None = None) -> dict:
     created = parse_time(envelope.get("createdAt"))
     expires = parse_time(envelope.get("expiresAt"))
     current = now or utc_now()
-    if expires <= created or expires <= current:
+    if expires <= created or expires <= current or expires - created > dt.timedelta(minutes=10):
         raise ValueError("message expired or invalid expiry range")
     if created > current + dt.timedelta(minutes=2) or created < current - dt.timedelta(minutes=10):
         raise ValueError("message timestamp is outside the accepted window")
@@ -173,6 +173,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(401, {"error": "unauthorized"})
             return
         try:
+            content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                self.send_json(415, {"error": "content_type_must_be_json"})
+                return
             with RATE_LOCK:
                 now_seconds = time.monotonic()
                 while REQUEST_TIMES and now_seconds - REQUEST_TIMES[0] > 60:
