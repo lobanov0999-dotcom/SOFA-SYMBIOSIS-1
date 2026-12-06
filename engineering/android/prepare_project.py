@@ -63,7 +63,7 @@ if readme.is_file():
     readme_text = readme.read_text(encoding="utf-8")
     readme_text = readme_text.replace(
         "# SOFA · SYMBIOSIS 1 — Android prototype 0.1",
-        "# SOFA · SYMBIOSIS 1 — Android prototype 0.2.0",
+        "# SOFA · SYMBIOSIS 1 — Android prototype 0.3.0",
         1,
     )
     backup_note = "- Android Auto Backup is disabled by default; OEM device-to-device transfer behavior may vary."
