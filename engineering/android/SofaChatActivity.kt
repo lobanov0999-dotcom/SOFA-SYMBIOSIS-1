@@ -13,6 +13,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.sofa.symbiosis.gateway.SofaQueueWorker
+import com.sofa.symbiosis.gateway.SofaTaskQueue
 import java.io.ByteArrayOutputStream
 
 /** User-mediated communication surface; local history, explicit outbound consent. */
@@ -85,8 +87,20 @@ class SofaChatActivity : Activity() {
     private fun sendLocalMessage() {
         val body = composer.text.toString().trim()
         if (body.isEmpty()) return
-        runCatching { store.add("user", body) }
-            .onSuccess { composer.setText(""); refreshTranscript() }
+        runCatching {
+            val queue = SofaTaskQueue(this)
+            try {
+                val taskId = queue.enqueue(
+                    SofaQueueWorker.TASK_CHAT_APPEND,
+                    SofaQueueWorker.payload("user", body)
+                )
+                SofaQueueScheduler.schedule(this)
+                taskId
+            } finally {
+                queue.close()
+            }
+        }
+            .onSuccess { composer.setText(""); refreshTranscript(); Toast.makeText(this, "Сообщение поставлено в локальную очередь", Toast.LENGTH_SHORT).show() }
             .onFailure { Toast.makeText(this, it.message ?: "Не удалось сохранить", Toast.LENGTH_LONG).show() }
     }
 
