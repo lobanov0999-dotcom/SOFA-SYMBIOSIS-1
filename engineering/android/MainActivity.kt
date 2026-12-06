@@ -72,10 +72,15 @@ class MainActivity : Activity() {
         content.addView(text("Тестовая плотность активных процессов", 14, ink, true).apply { setPadding(0, 18, 0, 4) })
         densityLabel = text("Активно: 20%", 13, muted, false)
         content.addView(densityLabel)
-        density = SeekBar(this).apply { max = 100; progress = 20; progressTintList = android.content.res.ColorStateList.valueOf(accent); thumbTintList = android.content.res.ColorStateList.valueOf(accent) }
+        val savedDensity = store.getValue("density_percent", "20").toIntOrNull()?.coerceIn(0, 100) ?: 20
+        density = SeekBar(this).apply { max = 100; progress = savedDensity; progressTintList = android.content.res.ColorStateList.valueOf(accent); thumbTintList = android.content.res.ColorStateList.valueOf(accent) }
+        densityLabel.text = "Активно: ${savedDensity}%"
         content.addView(density)
         density.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { densityLabel.text = "Активно: $p%" }
+            override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
+                densityLabel.text = "Активно: $p%"
+                if (user) store.putValue("density_percent", p.toString())
+            }
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
