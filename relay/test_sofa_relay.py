@@ -52,6 +52,11 @@ class RelayRequestValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_request(request, self.now)
 
+    def test_rejects_expiry_window_over_ten_minutes(self):
+        request = dict(self.envelope, expiresAt="2026-12-06T12:11:00Z")
+        with self.assertRaises(ValueError):
+            validate_request(request, self.now)
+
     def test_rejects_timezone_free_timestamp(self):
         request = dict(self.envelope, createdAt="2026-12-06T12:00:00")
         with self.assertRaises(ValueError):
