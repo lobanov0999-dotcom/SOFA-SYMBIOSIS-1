@@ -42,9 +42,9 @@ gradle_text = gradle.read_text(encoding="utf-8")
 work_dependency = "implementation 'androidx.work:work-runtime-ktx:2.10.1'"
 if work_dependency not in gradle_text:
     if "dependencies {" in gradle_text:
-        gradle_text = gradle_text.replace("dependencies {", "dependencies {\\n    " + work_dependency, 1)
+        gradle_text = gradle_text.replace("dependencies {", "dependencies {\n    " + work_dependency, 1)
     else:
-        gradle_text += "\\n\\ndependencies {\\n    " + work_dependency + "\\n}\\n"
+        gradle_text += "\n\ndependencies {\n    " + work_dependency + "\n}\n"
 if gradle_text.count("versionCode 1") == 1:
     gradle_text = gradle_text.replace("versionCode 1", "versionCode 2", 1)
 elif gradle_text.count("versionCode 2") != 1:
