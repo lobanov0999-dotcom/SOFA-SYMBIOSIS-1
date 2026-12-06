@@ -126,7 +126,7 @@ class SofaChatActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Передать историю наружу?")
-            .setMessage("Будут переданы последние сообщения локального чата. Передача начнётся только после выбора приложения в системном меню Android.")
+            .setMessage("Будут переданы последние " + store.recent().size + " сообщений. Проверь начало текста:\\n\\n" + context.take(800) + (if (context.length > 800) "…" else "") + "\\n\\nПередача начнётся только после выбора приложения в системном меню Android.")
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Разрешить") { _, _ ->
                 val intent = Intent(Intent.ACTION_SEND).apply {
