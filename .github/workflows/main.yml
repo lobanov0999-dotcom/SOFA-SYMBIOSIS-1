@@ -46,6 +46,7 @@ jobs:
           mkdir -p "$APP_PKG" "$PKG"
           cp engineering/android/JournalRepository.kt "$APP_PKG/JournalRepository.kt"
           cp engineering/android/ContinuousJournal.kt "$APP_PKG/ContinuousJournal.kt"
+          cp engineering/android/SofaTaskQueue.kt "$PKG/SofaTaskQueue.kt"
           cp engineering/android/CoreEngine.kt "$APP_PKG/CoreEngine.kt"
           cp engineering/android/MainActivity.kt "$APP_PKG/MainActivity.kt"
           cp engineering/android/CapabilityGate.kt "$PKG/CapabilityGate.kt"
@@ -60,6 +61,7 @@ jobs:
           cp engineering/android/LocalGatewayExecutorTest.kt "$TEST/LocalGatewayExecutorTest.kt"
           cp engineering/android/CoreChangeApprovalGateTest.kt "$TEST/CoreChangeApprovalGateTest.kt"
           cp engineering/android/SofaLinkProtocolTest.kt "$TEST/SofaLinkProtocolTest.kt"
+          cp engineering/android/SofaTaskQueueContractTest.kt "$TEST/SofaTaskQueueContractTest.kt"
           cp engineering/android/CoreEngineTest.kt "$APP/src/test/java/com/sofa/symbiosis/CoreEngineTest.kt"
           cp engineering/android/CoreEngineScenarioTest.kt "$APP/src/test/java/com/sofa/symbiosis/CoreEngineScenarioTest.kt"
           python3 - <<'PY'
