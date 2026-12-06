@@ -93,6 +93,7 @@ class MainActivity : Activity() {
             refreshJournal()
         }
         content.addView(run)
+        content.addView(button("Открыть чат SOFA") { startActivity(Intent(this, SofaChatActivity::class.java)) })
 
         content.addView(text("Память", 19, ink, true).apply { setPadding(0, 22, 0, 8) })
         val noteInput = EditText(this).apply {
