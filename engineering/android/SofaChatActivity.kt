@@ -245,7 +245,7 @@ class SofaChatActivity : Activity() {
 
     /**
      * Mobile mailbox mode: poll only while this chat screen is visible.
-     * The phone token stays in memory for this Activity session; only the cursor is persisted.
+     * The phone token is persisted encrypted by Android Keystore; polling stops when this screen pauses.
      */
     private fun configureMailbox() {
         val endpoint = EditText(this).apply {
