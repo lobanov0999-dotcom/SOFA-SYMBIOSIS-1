@@ -62,9 +62,9 @@ class CoreLabScenarioTest {
         Candidate.values().forEach { candidate ->
             allMetrics.getValue(candidate).forEachIndexed { index, m ->
                 assertEquals(ticks, m.events + m.fullScans + m.holds)
-                assertEquals(ticks / 10, m.phase3)
-                assertEquals(ticks / 10, m.phase6)
-                assertEquals(ticks / 10, m.phase9)
+                assertEquals(ticks * 4 / 10, m.phase3)
+                assertEquals(ticks * 3 / 10, m.phase6)
+                assertEquals(ticks * 3 / 10, m.phase9)
                 assertTrue(m.meanAbsoluteTrackingError.isFinite())
                 println(
                     "CORE_LAB candidate=${candidate.name},scenario=${scenarios[index].name}," +
