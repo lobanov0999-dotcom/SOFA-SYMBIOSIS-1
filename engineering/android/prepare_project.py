@@ -22,6 +22,11 @@ elif manifest_text.count(new_backup) != 1:
 internet_permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
 if 'android.permission.INTERNET' not in manifest_text:
     manifest_text = manifest_text.replace('<application', internet_permission + '    <application', 1)
+# Never permit cleartext traffic; relay traffic is HTTPS-only.
+if 'android:usesCleartextTraffic=' not in manifest_text:
+    manifest_text = manifest_text.replace('<application', '<application android:usesCleartextTraffic="false"', 1)
+elif 'android:usesCleartextTraffic="false"' not in manifest_text:
+    raise SystemExit("Refusing manifest with cleartext traffic explicitly enabled")
 # Register the dedicated local chat screen and an explicit Android text-share return path.
 chat_activity = """    <activity
             android:name=".SofaChatActivity"
@@ -84,6 +89,8 @@ android_ns = "{http://schemas.android.com/apk/res/android}"
 application = verified_manifest.find("application")
 if application is None or application.get(android_ns + "allowBackup") != "false":
     raise SystemExit("Verification failed: android:allowBackup must be false")
+if application.get(android_ns + "usesCleartextTraffic") != "false":
+    raise SystemExit("Verification failed: cleartext network traffic must be disabled")
 if not any(node.get(android_ns + "name") == ".SofaChatActivity" for node in application.findall("activity")):
     raise SystemExit("Verification failed: SofaChatActivity is not registered")
 verified_gradle = gradle.read_text(encoding="utf-8")
