@@ -5,6 +5,50 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SofaRelayTransportTest {
+    private fun envelope(
+        privacy: SofaLinkPrivacy = SofaLinkPrivacy.CLOUD_ALLOWED,
+        approvalRef: String? = "single-use:test"
+    ) = SofaLinkEnvelope(
+        protocol = SofaLinkValidator.PROTOCOL,
+        messageId = "8f9f6f34-8c3c-4a1c-ae8b-2b1c1c2e9f00",
+        conversationId = "d4e7c5c8-9f41-4f3a-9e2a-1a1f3b5c7d90",
+        correlationId = null,
+        from = SofaRelayTransport.LOCAL_PEER,
+        to = SofaRelayTransport.CLOUD_PEER,
+        kind = SofaLinkKind.CHAT_REQUEST,
+        createdAt = "2026-12-06T12:00:00Z",
+        expiresAt = "2026-12-06T12:10:00Z",
+        privacy = privacy,
+        approvalRef = approvalRef,
+        payload = mapOf("text" to "approved sample")
+    )
+
+    @Test fun refusesCloudSendWithoutScopedApprovalBeforeOpeningConnection() {
+        val result = runCatching {
+            SofaRelayTransport().send(
+                "https://relay.example.org/v1/messages",
+                "temporary-token",
+                envelope(approvalRef = null),
+                java.time.Instant.parse("2026-12-06T12:01:00Z").toEpochMilli()
+            )
+        }
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message?.contains("approval") == true)
+    }
+
+    @Test fun refusesLocalOnlyContentBeforeOpeningConnection() {
+        val result = runCatching {
+            SofaRelayTransport().send(
+                "https://relay.example.org/v1/messages",
+                "temporary-token",
+                envelope(privacy = SofaLinkPrivacy.LOCAL_ONLY),
+                java.time.Instant.parse("2026-12-06T12:01:00Z").toEpochMilli()
+            )
+        }
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message?.contains("Local-only") == true)
+    }
+
     @Test fun acceptsHttpsEndpoint() {
         val uri = SofaRelayTransport.validateEndpoint("https://relay.example.org/v1/messages")
         assertEquals("https", uri.scheme)
