@@ -46,12 +46,16 @@ if work_dependency not in gradle_text:
     else:
         gradle_text += "\n\ndependencies {\n    " + work_dependency + "\n}\n"
 if gradle_text.count("versionCode 1") == 1:
-    gradle_text = gradle_text.replace("versionCode 1", "versionCode 2", 1)
-elif gradle_text.count("versionCode 2") != 1:
+    gradle_text = gradle_text.replace("versionCode 1", "versionCode 3", 1)
+elif gradle_text.count("versionCode 2") == 1:
+    gradle_text = gradle_text.replace("versionCode 2", "versionCode 3", 1)
+elif gradle_text.count("versionCode 3") != 1:
     raise SystemExit("Expected exactly one versionCode setting")
 if gradle_text.count("versionName '0.1.0'") == 1:
-    gradle_text = gradle_text.replace("versionName '0.1.0'", "versionName '0.2.0'", 1)
-elif gradle_text.count("versionName '0.2.0'") != 1:
+    gradle_text = gradle_text.replace("versionName '0.1.0'", "versionName '0.3.0'", 1)
+elif gradle_text.count("versionName '0.2.0'") == 1:
+    gradle_text = gradle_text.replace("versionName '0.2.0'", "versionName '0.3.0'", 1)
+elif gradle_text.count("versionName '0.3.0'") != 1:
     raise SystemExit("Expected exactly one versionName setting")
 gradle.write_text(gradle_text, encoding="utf-8")
 
@@ -79,7 +83,7 @@ if application is None or application.get(android_ns + "allowBackup") != "false"
 if not any(node.get(android_ns + "name") == ".SofaChatActivity" for node in application.findall("activity")):
     raise SystemExit("Verification failed: SofaChatActivity is not registered")
 verified_gradle = gradle.read_text(encoding="utf-8")
-if "versionCode 2" not in verified_gradle or "versionName '0.2.0'" not in verified_gradle:
+if "versionCode 3" not in verified_gradle or "versionName '0.3.0'" not in verified_gradle:
     raise SystemExit("Verification failed: app version must be 0.2.0 (code 2)")
 
-print("Project hardening verified: allowBackup=false, versionCode=2, versionName=0.2.0")
+print("Project hardening verified: allowBackup=false, versionCode=3, versionName=0.3.0")
