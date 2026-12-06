@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections import deque
 import hashlib
 import hmac
 import json
@@ -21,6 +22,9 @@ from urllib.parse import urlsplit
 MAX_BODY = 65_536
 MAX_TEXT = 60_000
 LOCK = threading.Lock()
+RATE_LOCK = threading.Lock()
+REQUEST_TIMES = deque()
+MAX_REQUESTS_PER_MINUTE = 12
 DB_PATH = Path(os.environ.get("SOFA_RELAY_DB", "sofa_relay_seen.sqlite3"))
 
 
@@ -64,15 +68,21 @@ def validate_request(envelope: object, now: dt.datetime | None = None) -> dict:
     if envelope.get("privacy") != "CLOUD_ALLOWED":
         raise ValueError("local-only content is forbidden")
     approval = envelope.get("approvalRef")
-    if not isinstance(approval, str) or not re.fullmatch(r"single-use:[0-9a-fA-F-]{36}", approval):
+    if not isinstance(approval, str) or not approval.startswith("single-use:"):
         raise ValueError("scoped approval reference required")
+    try:
+        approval_uuid = uuid.UUID(approval[len("single-use:"):])
+    except ValueError as exc:
+        raise ValueError("invalid approval reference") from exc
+    if str(approval_uuid) != approval[len("single-use:"):].lower():
+        raise ValueError("invalid approval reference")
     created = parse_time(envelope.get("createdAt"))
     expires = parse_time(envelope.get("expiresAt"))
     current = now or utc_now()
     if expires <= created or expires <= current:
         raise ValueError("message expired or invalid expiry range")
-    if created > current + dt.timedelta(minutes=2):
-        raise ValueError("message timestamp is in the future")
+    if created > current + dt.timedelta(minutes=2) or created < current - dt.timedelta(minutes=10):
+        raise ValueError("message timestamp is outside the accepted window")
     payload = envelope.get("payload")
     if not isinstance(payload, dict) or payload.get("content_type") != "text/plain":
         raise ValueError("text/plain payload required")
@@ -163,6 +173,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(401, {"error": "unauthorized"})
             return
         try:
+            with RATE_LOCK:
+                now_seconds = time.monotonic()
+                while REQUEST_TIMES and now_seconds - REQUEST_TIMES[0] > 60:
+                    REQUEST_TIMES.popleft()
+                if len(REQUEST_TIMES) >= MAX_REQUESTS_PER_MINUTE:
+                    self.send_json(429, {"error": "rate_limited"})
+                    return
+                REQUEST_TIMES.append(now_seconds)
             length = int(self.headers.get("Content-Length", "0"))
             if length < 1 or length > MAX_BODY:
                 raise ValueError("request body size is invalid")
