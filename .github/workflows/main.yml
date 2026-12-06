@@ -47,6 +47,8 @@ jobs:
           cp engineering/android/JournalRepository.kt "$APP_PKG/JournalRepository.kt"
           cp engineering/android/ContinuousJournal.kt "$APP_PKG/ContinuousJournal.kt"
           cp engineering/android/SofaTaskQueue.kt "$PKG/SofaTaskQueue.kt"
+          cp engineering/android/SofaQueueWorker.kt "$PKG/SofaQueueWorker.kt"
+          cp engineering/android/SofaQueueScheduler.kt "$PKG/SofaQueueScheduler.kt"
           cp engineering/android/CoreEngine.kt "$APP_PKG/CoreEngine.kt"
           cp engineering/android/MainActivity.kt "$APP_PKG/MainActivity.kt"
           cp engineering/android/SofaChatStore.kt "$APP_PKG/SofaChatStore.kt"
