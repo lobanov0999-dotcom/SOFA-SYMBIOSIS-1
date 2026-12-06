@@ -49,6 +49,8 @@ jobs:
           cp engineering/android/SofaTaskQueue.kt "$PKG/SofaTaskQueue.kt"
           cp engineering/android/CoreEngine.kt "$APP_PKG/CoreEngine.kt"
           cp engineering/android/MainActivity.kt "$APP_PKG/MainActivity.kt"
+          cp engineering/android/SofaChatStore.kt "$APP_PKG/SofaChatStore.kt"
+          cp engineering/android/SofaChatActivity.kt "$APP_PKG/SofaChatActivity.kt"
           cp engineering/android/CapabilityGate.kt "$PKG/CapabilityGate.kt"
           cp engineering/android/LocalGateway.kt "$PKG/LocalGateway.kt"
           cp engineering/android/LocalGatewayExecutor.kt "$PKG/LocalGatewayExecutor.kt"
