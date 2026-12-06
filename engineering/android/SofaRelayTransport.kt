@@ -14,7 +14,11 @@ class SofaRelayTransport(
     private val connectTimeoutMillis: Int = 10_000,
     private val readTimeoutMillis: Int = 15_000
 ) {
-    data class RelayReply(val httpStatus: Int, val responseBody: String)
+    data class RelayReply(
+        val httpStatus: Int,
+        val responseBody: String,
+        val responseEnvelope: SofaLinkEnvelope?
+    )
 
     fun send(
         endpoint: String,
@@ -72,7 +76,11 @@ class SofaRelayTransport(
                 }
                 output.toString(Charsets.UTF_8.name())
             } ?: ""
-            RelayReply(status, response)
+            val responseEnvelope = if (status in 200..299) {
+                require(response.isNotBlank()) { "Relay returned an empty success response" }
+                decodeChatResponse(response, envelope.messageId, nowEpochMillis)
+            } else null
+            RelayReply(status, response, responseEnvelope)
         } finally {
             connection.disconnect()
         }
@@ -100,6 +108,61 @@ class SofaRelayTransport(
         }
 
         fun newApprovalReference(): String = "single-use:${java.util.UUID.randomUUID()}"
+
+        fun decodeChatResponse(
+            body: String,
+            requestMessageId: String,
+            nowEpochMillis: Long = System.currentTimeMillis()
+        ): SofaLinkEnvelope {
+            require(body.toByteArray(Charsets.UTF_8).size <= MAX_RESPONSE_BYTES) {
+                "Relay response exceeds size limit"
+            }
+            val json = JSONObject(body)
+            val payloadJson = json.getJSONObject("payload")
+            val payload = buildMap {
+                val keys = payloadJson.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val value = payloadJson.get(key)
+                    require(value is String) { "Relay response payload values must be text" }
+                    put(key, value)
+                }
+            }
+            fun nullableString(key: String): String? =
+                if (!json.has(key) || json.isNull(key)) null else json.getString(key)
+            val envelope = SofaLinkEnvelope(
+                protocol = json.getString("protocol"),
+                messageId = json.getString("messageId"),
+                conversationId = json.getString("conversationId"),
+                correlationId = nullableString("correlationId"),
+                from = json.getString("from"),
+                to = json.getString("to"),
+                kind = SofaLinkKind.valueOf(json.getString("kind")),
+                createdAt = json.getString("createdAt"),
+                expiresAt = nullableString("expiresAt"),
+                privacy = SofaLinkPrivacy.valueOf(json.getString("privacy")),
+                approvalRef = nullableString("approvalRef"),
+                payload = payload
+            )
+            when (val validation = SofaLinkValidator.validate(envelope, nowEpochMillis)) {
+                SofaLinkValidationResult.Valid -> Unit
+                is SofaLinkValidationResult.Rejected ->
+                    throw IllegalArgumentException("SOFA-LINK response rejected: ${validation.code}")
+            }
+            require(envelope.from == CLOUD_PEER && envelope.to == LOCAL_PEER) {
+                "Relay response route is invalid"
+            }
+            require(envelope.kind == SofaLinkKind.CHAT_RESPONSE) {
+                "Relay returned an unexpected message kind"
+            }
+            require(envelope.correlationId == requestMessageId) {
+                "Relay response correlation does not match the request"
+            }
+            require(envelope.payload["text"].isNullOrBlank().not()) {
+                "Relay response does not contain chat text"
+            }
+            return envelope
+        }
     }
 }
 
