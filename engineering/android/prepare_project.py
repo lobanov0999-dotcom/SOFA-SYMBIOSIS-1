@@ -18,6 +18,22 @@ if manifest_text.count(old_backup) == 1:
     manifest_text = manifest_text.replace(old_backup, new_backup, 1)
 elif manifest_text.count(new_backup) != 1:
     raise SystemExit("Expected exactly one allowBackup attribute to update or verify")
+# Register the dedicated local chat screen and an explicit Android text-share return path.
+chat_activity = """    <activity
+            android:name=".SofaChatActivity"
+            android:exported="true"
+            android:label="SOFA Chat">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+"""
+if 'android:name=".SofaChatActivity"' not in manifest_text:
+    if manifest_text.count("</application>") != 1:
+        raise SystemExit("Could not safely register the SOFA chat activity")
+    manifest_text = manifest_text.replace("</application>", chat_activity + "    </application>", 1)
 ET.fromstring(manifest_text)
 manifest.write_text(manifest_text, encoding="utf-8")
 
@@ -53,6 +69,8 @@ android_ns = "{http://schemas.android.com/apk/res/android}"
 application = verified_manifest.find("application")
 if application is None or application.get(android_ns + "allowBackup") != "false":
     raise SystemExit("Verification failed: android:allowBackup must be false")
+if not any(node.get(android_ns + "name") == ".SofaChatActivity" for node in application.findall("activity")):
+    raise SystemExit("Verification failed: SofaChatActivity is not registered")
 verified_gradle = gradle.read_text(encoding="utf-8")
 if "versionCode 2" not in verified_gradle or "versionName '0.2.0'" not in verified_gradle:
     raise SystemExit("Verification failed: app version must be 0.2.0 (code 2)")
