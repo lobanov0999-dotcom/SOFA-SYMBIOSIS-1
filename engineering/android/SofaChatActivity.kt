@@ -167,7 +167,7 @@ class SofaChatActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Настроить HTTPS-релей")
-            .setMessage("Будут переданы последние сообщения чата (" + context.length + " символов). Укажи адрес своего совместимого SOFA-LINK сервера и временный токен. Значения не сохраняются. Нажатие «Передать» разрешает эту отправку.")
+            .setMessage("Будут переданы последние " + store.recent().size + " сообщений (" + context.length + " символов). Ниже — начало передаваемого текста:\\n\\n" + context.take(800) + (if (context.length > 800) "…" else "") + "\\n\\nУкажи адрес своего совместимого SOFA-LINK сервера и временный токен. Значения не сохраняются. Нажатие «Передать» разрешает эту отправку.")
             .setView(fields)
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Передать") { _, _ ->
