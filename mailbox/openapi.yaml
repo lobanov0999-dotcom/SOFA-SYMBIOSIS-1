@@ -1,0 +1,73 @@
+openapi: 3.1.0
+info:
+  title: SOFA Mobile Mailbox
+  version: 1.0.0
+  description: Send a message to SOFA and retrieve replies from its Android app.
+servers:
+  - url: https://YOUR-WORKER.workers.dev
+security:
+  - bearerAuth: []
+paths:
+  /v1/messages:
+    post:
+      operationId: sendMessageToSofa
+      summary: Send a message to the SOFA Android app
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  maxLength: 12000
+      responses:
+        '200':
+          description: Message accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: boolean }
+                  message:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      direction: { type: string }
+                      text: { type: string }
+                      created_at: { type: string }
+  /v1/replies:
+    get:
+      operationId: getSofaReplies
+      summary: Get replies sent by the SOFA Android app
+      parameters:
+        - in: query
+          name: after
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Replies from SOFA
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        text: { type: string }
+                        created_at: { type: string }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
