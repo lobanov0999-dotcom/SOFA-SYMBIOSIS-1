@@ -66,6 +66,7 @@ jobs:
           cp engineering/android/LocalGatewayExecutorTest.kt "$TEST/LocalGatewayExecutorTest.kt"
           cp engineering/android/CoreChangeApprovalGateTest.kt "$TEST/CoreChangeApprovalGateTest.kt"
           cp engineering/android/SofaLinkProtocolTest.kt "$TEST/SofaLinkProtocolTest.kt"
+          cp engineering/android/SofaRelayTransportTest.kt "$TEST/SofaRelayTransportTest.kt"
           cp engineering/android/SofaTaskQueueContractTest.kt "$TEST/SofaTaskQueueContractTest.kt"
           cp engineering/android/CoreEngineTest.kt "$APP/src/test/java/com/sofa/symbiosis/CoreEngineTest.kt"
           cp engineering/android/CoreEngineScenarioTest.kt "$APP/src/test/java/com/sofa/symbiosis/CoreEngineScenarioTest.kt"
