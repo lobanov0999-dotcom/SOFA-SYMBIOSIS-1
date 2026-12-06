@@ -4,9 +4,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 /**
  * HTTPS-only relay adapter. It never chooses an endpoint or obtains credentials itself.
