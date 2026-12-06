@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SofaLinkProtocolTest {
-    private val now = 1_796_500_000_000L
+    private val now = 1_796_554_800_000L
 
     private fun message(
         from: String = "cloud-runtime",
@@ -84,7 +84,7 @@ class SofaLinkProtocolTest {
     @Test fun rejectsExpiredMessage() {
         val result = SofaLinkValidator.validate(
             message().copy(expiresAt = "2026-12-06T11:00:00Z"),
-            1_796_500_000_000L
+            1_796_554_800_000L
         )
         assertEquals("MESSAGE_EXPIRED", (result as SofaLinkValidationResult.Rejected).code)
     }
