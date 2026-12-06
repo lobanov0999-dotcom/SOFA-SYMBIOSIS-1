@@ -18,8 +18,10 @@ class SofaQueueWorker(
         val queue = SofaTaskQueue(applicationContext)
         val chat = SofaChatStore(applicationContext)
         return try {
+            var processed = 0
             repeat(MAX_TASKS_PER_RUN) {
                 val task = queue.claimNext() ?: return Result.success()
+                processed++
                 try {
                     when (task.kind) {
                         TASK_CHAT_APPEND -> {
@@ -43,7 +45,9 @@ class SofaQueueWorker(
                 }
             }
             // Continue draining in another WorkManager invocation if the batch was full.
-            SofaQueueScheduler.schedule(applicationContext)
+            if (processed == MAX_TASKS_PER_RUN) {
+                SofaQueueScheduler.schedule(applicationContext)
+            }
             Result.success()
         } catch (_: Exception) {
             Result.retry()
