@@ -1,0 +1,45 @@
+name: Deploy SOFA-LINK Cloudflare Worker
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "cloudflare/**"
+      - ".github/workflows/deploy-cloudflare.yml"
+    branches:
+      - "feature/sofa-link-v1-protocol"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Wrangler
+        run: npm install --global wrangler
+
+      - name: Validate Worker syntax
+        run: node --check cloudflare/worker.js
+
+      - name: Deploy Worker
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SOFA_RELAY_TOKEN: ${{ secrets.SOFA_RELAY_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$SOFA_RELAY_TOKEN"
+          printf '%s' "$SOFA_RELAY_TOKEN" | wrangler secret put SOFA_RELAY_TOKEN --config wrangler.toml
+          wrangler deploy --config wrangler.toml
