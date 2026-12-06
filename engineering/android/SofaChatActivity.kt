@@ -13,8 +13,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.work.WorkManager
 import com.sofa.symbiosis.gateway.SofaQueueWorker
+import com.sofa.symbiosis.gateway.SofaQueueScheduler
 import com.sofa.symbiosis.gateway.SofaTaskQueue
 import java.io.ByteArrayOutputStream
 
@@ -36,11 +36,6 @@ class SofaChatActivity : Activity() {
         buildUi()
         acceptSharedText(intent)
         refreshTranscript()
-        WorkManager.getInstance(applicationContext)
-            .getWorkInfosForUniqueWorkLiveData(SofaQueueWorker.UNIQUE_WORK_NAME)
-            .observe(this) { infos ->
-                if (infos.any { it.state.isFinished }) refreshTranscript()
-            }
     }
 
     override fun onResume() {
