@@ -14,7 +14,7 @@ data class SofaChatMessage(
 
 /** Local-only chat history. This store never performs network or model calls. */
 class SofaChatStore(context: Context) : SQLiteOpenHelper(
-    context.applicationContext, "sofa_chat.db", null, 1
+    context.applicationContext, "sofa_chat.db", null, 2
 ) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -34,7 +34,16 @@ class SofaChatStore(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        throw IllegalStateException("Unsupported chat database migration: $oldVersion -> $newVersion")
+        if (oldVersion < 2) {
+            db.execSQL("""CREATE TABLE IF NOT EXISTS processed_task_ids (
+                task_id TEXT PRIMARY KEY,
+                message_id INTEGER NOT NULL,
+                processed_at INTEGER NOT NULL
+            )""".trimIndent())
+        }
+        if (newVersion > 2) {
+            throw IllegalStateException("Unsupported chat database migration: $oldVersion -> $newVersion")
+        }
     }
 
     @Synchronized
