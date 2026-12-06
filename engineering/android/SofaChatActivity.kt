@@ -206,8 +206,9 @@ class SofaChatActivity : Activity() {
             runOnUiThread {
                 result.onSuccess { reply ->
                     if (reply.httpStatus in 200..299) {
-                        if (reply.responseBody.isNotBlank()) {
-                            runCatching { store.add("external", reply.responseBody) }
+                        val responseText = reply.responseEnvelope?.payload?.get("text").orEmpty()
+                        if (responseText.isNotBlank()) {
+                            runCatching { store.add("external", responseText) }
                         }
                         refreshTranscript()
                         Toast.makeText(this, "Релей ответил: HTTP " + reply.httpStatus, Toast.LENGTH_LONG).show()
