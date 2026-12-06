@@ -75,9 +75,13 @@ jobs:
           from pathlib import Path
           p = Path("SOFA_SYMBIOSIS_1/app/build.gradle")
           text = p.read_text()
-          dep = "testImplementation 'junit:junit:4.13.2'"
-          if dep not in text:
-              text += "\n\ndependencies {\n    " + dep + "\n}\n"
+          deps = [
+              "testImplementation 'junit:junit:4.13.2'",
+              "testImplementation 'org.json:json:20240303'",
+          ]
+          missing = [dep for dep in deps if dep not in text]
+          if missing:
+              text += "\n\ndependencies {\n    " + "\n    ".join(missing) + "\n}\n"
               p.write_text(text)
           PY
 
