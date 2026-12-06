@@ -18,6 +18,10 @@ if manifest_text.count(old_backup) == 1:
     manifest_text = manifest_text.replace(old_backup, new_backup, 1)
 elif manifest_text.count(new_backup) != 1:
     raise SystemExit("Expected exactly one allowBackup attribute to update or verify")
+# Internet permission is present for the optional relay adapter; no endpoint or credentials are configured by default.
+internet_permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
+if 'android.permission.INTERNET' not in manifest_text:
+    manifest_text = manifest_text.replace('<application', internet_permission + '    <application', 1)
 # Register the dedicated local chat screen and an explicit Android text-share return path.
 chat_activity = """    <activity
             android:name=".SofaChatActivity"
