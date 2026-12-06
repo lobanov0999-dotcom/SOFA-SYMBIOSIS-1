@@ -63,6 +63,7 @@ jobs:
           cp engineering/android/SofaLinkProtocol.kt "$PKG/SofaLinkProtocol.kt"
           cp engineering/android/SofaRelayTransport.kt "$PKG/SofaRelayTransport.kt"
           cp engineering/android/SofaMailboxClient.kt "$PKG/SofaMailboxClient.kt"
+          cp engineering/android/SofaMailboxCredentialStore.kt "$PKG/SofaMailboxCredentialStore.kt"
           TEST="$APP/src/test/java/com/sofa/symbiosis/gateway"
           mkdir -p "$TEST"
           cp engineering/android/CapabilityGateTest.kt "$TEST/CapabilityGateTest.kt"
