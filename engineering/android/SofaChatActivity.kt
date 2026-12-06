@@ -21,6 +21,7 @@ import com.sofa.symbiosis.gateway.SofaLinkKind
 import com.sofa.symbiosis.gateway.SofaLinkPrivacy
 import com.sofa.symbiosis.gateway.SofaRelayTransport
 import com.sofa.symbiosis.gateway.SofaMailboxClient
+import com.sofa.symbiosis.gateway.SofaMailboxCredentialStore
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -48,6 +49,10 @@ class SofaChatActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = SofaChatStore(this)
+        SofaMailboxCredentialStore.load(this)?.let { credentials ->
+            mailboxEndpoint = credentials.endpoint
+            mailboxToken = credentials.token
+        }
         buildUi()
         acceptSharedText(intent)
         refreshTranscript()
@@ -260,13 +265,14 @@ class SofaChatActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Автоматический мобильный мост")
-            .setMessage("Вставь HTTPS-адрес Cloudflare Worker и отдельный PHONE_TOKEN. Пока открыт этот чат, SOFA будет проверять входящие сообщения каждые 5 секунд. Токен не сохраняется на диске.")
+            .setMessage("Вставь HTTPS-адрес Cloudflare Worker и отдельный PHONE_TOKEN. Пока открыт этот чат, SOFA будет проверять входящие сообщения каждые 5 секунд. Токен сохраняется в зашифрованном виде через Android Keystore.")
             .setView(fields)
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Подключить") { _, _ ->
                 runCatching {
                     mailboxEndpoint = SofaMailboxClient.validateBaseUrl(endpoint.text.toString())
                     mailboxToken = token.text.toString().trim().also { require(it.isNotBlank()) { "Нужен PHONE_TOKEN" } }
+                    SofaMailboxCredentialStore.save(this, mailboxEndpoint!!, mailboxToken!!)
                     startMailboxPolling()
                 }.onFailure {
                     mailboxEndpoint = null
