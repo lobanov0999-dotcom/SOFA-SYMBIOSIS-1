@@ -1,0 +1,5 @@
+# Replace relay.example.org with a domain whose DNS points to this server.
+# Caddy obtains and renews the TLS certificate automatically.
+relay.example.org {
+    reverse_proxy 127.0.0.1:8765
+}
