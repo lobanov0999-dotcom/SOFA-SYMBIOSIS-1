@@ -14,6 +14,7 @@ import com.sofa.symbiosis.gateway.GatewayOperation
 import com.sofa.symbiosis.gateway.GatewayRequest
 import com.sofa.symbiosis.gateway.LocalGateway
 import com.sofa.symbiosis.gateway.LocalGatewayExecutor
+import com.sofa.symbiosis.gateway.SofaQueueScheduler
 import java.util.UUID
 
 class MainActivity : Activity() {
@@ -118,6 +119,7 @@ class MainActivity : Activity() {
         content.addView(button("Передать журнал в ChatGPT") { confirmExportJournal() })
         content.addView(text("Версия 0.2 • Локальный шлюз • Сетевой доступ не включён", 11, muted, false).apply { setPadding(0, 20, 0, 8) })
         setContentView(root)
+        SofaQueueScheduler.schedule(this)
         refreshJournal()
     }
 
