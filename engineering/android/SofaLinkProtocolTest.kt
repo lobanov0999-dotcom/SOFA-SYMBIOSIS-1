@@ -83,7 +83,10 @@ class SofaLinkProtocolTest {
 
     @Test fun rejectsExpiredMessage() {
         val result = SofaLinkValidator.validate(
-            message().copy(expiresAt = "2026-12-06T11:00:00Z"),
+            message().copy(
+                createdAt = "2026-12-06T10:00:00Z",
+                expiresAt = "2026-12-06T11:00:00Z"
+            ),
             1_796_554_800_000L
         )
         assertEquals("MESSAGE_EXPIRED", (result as SofaLinkValidationResult.Rejected).code)
