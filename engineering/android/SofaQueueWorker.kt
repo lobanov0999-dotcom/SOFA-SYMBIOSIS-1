@@ -43,6 +43,7 @@ class SofaQueueWorker(
                 }
             }
             // Continue draining in another WorkManager invocation if the batch was full.
+            SofaQueueScheduler.schedule(applicationContext)
             Result.success()
         } catch (_: Exception) {
             Result.retry()
