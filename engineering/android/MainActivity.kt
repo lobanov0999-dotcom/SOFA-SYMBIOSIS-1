@@ -117,7 +117,7 @@ class MainActivity : Activity() {
         journal = text("Пока нет записей.", 12, muted, false)
         content.addView(card(journal))
         content.addView(button("Передать журнал в ChatGPT") { confirmExportJournal() })
-        content.addView(text("Версия 0.2 • Локальный шлюз • Сетевой доступ не включён", 11, muted, false).apply { setPadding(0, 20, 0, 8) })
+        content.addView(text("Версия 0.3 • Локальный шлюз • Сетевой доступ не включён", 11, muted, false).apply { setPadding(0, 20, 0, 8) })
         setContentView(root)
         SofaQueueScheduler.schedule(this)
         refreshJournal()
