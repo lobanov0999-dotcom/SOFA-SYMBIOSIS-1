@@ -25,7 +25,7 @@ A normal ChatGPT conversation cannot call an arbitrary URL just because the app 
 
 ## Android
 
-The Android app must be configured with the Worker URL and the separate `PHONE_TOKEN`. It polls `GET /v1/inbox` while the SOFA chat is foregrounded, inserts new messages into the local SQLite chat, and sends a reply using `POST /v1/replies`. The phone token is never the ChatGPT token.
+The Android chat now has an **Enable automatic exchange** control. Configure it once with the Worker URL and the separate `PHONE_TOKEN`; the app encrypts that token with Android Keystore. While the SOFA chat screen is foregrounded, it polls `GET /v1/inbox` every five seconds and inserts new messages into local SQLite. Use **Send SOFA reply through bridge** to post a composed reply with `POST /v1/replies`. Polling pauses when the chat screen closes and resumes when reopened. The local language model is not yet wired to generate replies automatically.
 
 ## Privacy and safety
 
