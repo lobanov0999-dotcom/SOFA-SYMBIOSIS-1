@@ -16,7 +16,14 @@ import android.widget.Toast
 import com.sofa.symbiosis.gateway.SofaQueueWorker
 import com.sofa.symbiosis.gateway.SofaQueueScheduler
 import com.sofa.symbiosis.gateway.SofaTaskQueue
+import com.sofa.symbiosis.gateway.SofaLinkEnvelope
+import com.sofa.symbiosis.gateway.SofaLinkKind
+import com.sofa.symbiosis.gateway.SofaLinkPrivacy
+import com.sofa.symbiosis.gateway.SofaRelayTransport
 import java.io.ByteArrayOutputStream
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.util.UUID
 
 /** User-mediated communication surface; local history, explicit outbound consent. */
 class SofaChatActivity : Activity() {
@@ -84,7 +91,8 @@ class SofaChatActivity : Activity() {
         }
         root.addView(composer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
         root.addView(actionButton("Отправить в локальный чат") { sendLocalMessage() })
-        root.addView(actionButton("Передать контекст внешней модели") { confirmShareConversation() })
+        root.addView(actionButton("Передать контекст через HTTPS-релей") { configureRelayAndSend() })
+        root.addView(actionButton("Передать через меню Android") { confirmShareConversation() })
         root.addView(actionButton("Импортировать текстовый файл / ответ") { openTextFile() })
         root.addView(actionButton("← Назад") { finish() })
         setContentView(root)
@@ -129,6 +137,88 @@ class SofaChatActivity : Activity() {
                 startActivity(Intent.createChooser(intent, "Выбери внешнюю модель"))
             }
             .show()
+    }
+
+
+    /**
+     * Endpoint and token are entered for this send only and are never persisted.
+     * Pressing "Передать" is the per-message consent action.
+     */
+    private fun configureRelayAndSend() {
+        val context = store.exportRecent()
+        if (context.isBlank()) {
+            Toast.makeText(this, "История пока пуста", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val endpoint = EditText(this).apply {
+            hint = "https://твой-сервер/v1/messages"
+            setSingleLine(true)
+        }
+        val token = EditText(this).apply {
+            hint = "Bearer token (только на время отправки)"
+            inputType = 129
+            setSingleLine(true)
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 8, 28, 0)
+            addView(endpoint)
+            addView(token, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Настроить HTTPS-релей")
+            .setMessage("Будут переданы последние сообщения чата (" + context.length + " символов). Укажи адрес своего совместимого SOFA-LINK сервера и временный токен. Значения не сохраняются. Нажатие «Передать» разрешает эту отправку.")
+            .setView(fields)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Передать") { _, _ ->
+                sendThroughRelay(endpoint.text.toString().trim(), token.text.toString(), context)
+            }
+            .show()
+    }
+
+    private fun sendThroughRelay(endpoint: String, token: String, context: String) {
+        val approval = SofaRelayTransport.newApprovalReference()
+        val created = OffsetDateTime.now(ZoneOffset.UTC)
+        val envelope = SofaLinkEnvelope(
+            protocol = "SOFA-LINK/1.0",
+            messageId = UUID.randomUUID().toString(),
+            conversationId = UUID.randomUUID().toString(),
+            correlationId = null,
+            from = SofaRelayTransport.LOCAL_PEER,
+            to = SofaRelayTransport.CLOUD_PEER,
+            kind = SofaLinkKind.CHAT_REQUEST,
+            createdAt = created.toString(),
+            expiresAt = created.plusMinutes(10).toString(),
+            privacy = SofaLinkPrivacy.CLOUD_ALLOWED,
+            approvalRef = approval,
+            payload = mapOf("content_type" to "text/plain", "text" to context)
+        )
+        runCatching { SofaRelayTransport.validateEndpoint(endpoint) }
+            .onFailure {
+                Toast.makeText(this, it.message ?: "Неверный адрес релея", Toast.LENGTH_LONG).show()
+                return
+            }
+        Toast.makeText(this, "Отправляю только подтверждённый контекст…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val result = runCatching {
+                SofaRelayTransport().send(endpoint, token, envelope)
+            }
+            runOnUiThread {
+                result.onSuccess { reply ->
+                    if (reply.httpStatus in 200..299) {
+                        if (reply.responseBody.isNotBlank()) {
+                            runCatching { store.add("external", reply.responseBody) }
+                        }
+                        refreshTranscript()
+                        Toast.makeText(this, "Релей ответил: HTTP " + reply.httpStatus, Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(this, "Релей отклонил запрос: HTTP " + reply.httpStatus, Toast.LENGTH_LONG).show()
+                    }
+                }.onFailure {
+                    Toast.makeText(this, it.message ?: "Не удалось связаться с релеем", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     private fun openTextFile() {
