@@ -26,6 +26,11 @@ class SofaChatStore(context: Context) : SQLiteOpenHelper(
             )""".trimIndent()
         )
         db.execSQL("CREATE INDEX idx_chat_created ON messages(created_at, id)")
+        db.execSQL("""CREATE TABLE processed_task_ids (
+            task_id TEXT PRIMARY KEY,
+            message_id INTEGER NOT NULL,
+            processed_at INTEGER NOT NULL
+        )""".trimIndent())
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -44,6 +49,47 @@ class SofaChatStore(context: Context) : SQLiteOpenHelper(
             put("created_at", now)
         }
         return writableDatabase.insertOrThrow("messages", null, values)
+    }
+
+    /**
+     * Idempotent queue consumer write. The task marker and message are committed
+     * in one SQLite transaction, so a reclaimed lease cannot duplicate a chat line.
+     */
+    @Synchronized
+    fun addForTask(taskId: String, role: String, body: String, now: Long = System.currentTimeMillis()): Boolean {
+        require(taskId.isNotBlank() && taskId.length <= 128) { "Invalid task ID" }
+        require(role in ALLOWED_ROLES) { "Unsupported chat role" }
+        val normalized = body.trim()
+        require(normalized.isNotEmpty()) { "Message is empty" }
+        require(normalized.length <= MAX_MESSAGE_CHARACTERS) { "Message is too large" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val alreadyProcessed = db.rawQuery(
+                "SELECT 1 FROM processed_task_ids WHERE task_id=?",
+                arrayOf(taskId)
+            ).use { it.moveToFirst() }
+            if (alreadyProcessed) {
+                db.setTransactionSuccessful()
+                return false
+            }
+            val values = ContentValues().apply {
+                put("role", role)
+                put("body", normalized)
+                put("created_at", now)
+            }
+            val messageId = db.insertOrThrow("messages", null, values)
+            val marker = ContentValues().apply {
+                put("task_id", taskId)
+                put("message_id", messageId)
+                put("processed_at", now)
+            }
+            db.insertOrThrow("processed_task_ids", null, marker)
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     @Synchronized
