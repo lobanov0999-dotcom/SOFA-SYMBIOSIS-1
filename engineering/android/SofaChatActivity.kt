@@ -69,33 +69,69 @@ class SofaChatActivity : Activity() {
             setPadding(0, 4, 0, 12)
         })
 
-        scroll = ScrollView(this)
+        scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            overScrollMode = ScrollView.OVER_SCROLL_IF_CONTENT_SCROLLS
+            descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS
+        }
         transcript = TextView(this).apply {
             textSize = 14f
             setTextColor(ink)
             setPadding(14, 14, 14, 14)
             setBackgroundColor(panel)
+            textIsSelectable = true
+            layoutParams = ScrollView.LayoutParams(-1, -2)
         }
         scroll.addView(transcript)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
+        // Keep the message composer and send control pinned below the transcript.
+        val composerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setPadding(0, 10, 0, 0)
+        }
         composer = EditText(this).apply {
             hint = "Напиши сообщение…"
             setHintTextColor(muted)
             setTextColor(ink)
             setBackgroundColor(panel)
             setPadding(12, 10, 12, 10)
-            minLines = 2
-            maxLines = 5
+            minLines = 1
+            maxLines = 4
             gravity = Gravity.TOP
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
         }
-        root.addView(composer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
-        root.addView(actionButton("Отправить в локальный чат") { sendLocalMessage() })
-        root.addView(actionButton("Передать контекст через HTTPS-релей") { configureRelayAndSend() })
-        root.addView(actionButton("Передать через меню Android") { confirmShareConversation() })
-        root.addView(actionButton("Импортировать текстовый файл / ответ") { openTextFile() })
-        root.addView(actionButton("← Назад") { finish() })
+        composerRow.addView(composer, LinearLayout.LayoutParams(0, -2, 1f))
+        composerRow.addView(actionButton("Отправить") { sendLocalMessage() },
+            LinearLayout.LayoutParams(-2, -2).apply { leftMargin = 8 })
+        root.addView(composerRow)
+
+        root.addView(actionButton("Ещё действия  ⋯") { showMoreActions() })
         setContentView(root)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        root.isFocusableInTouchMode = true
+    }
+
+    private fun showMoreActions() {
+        val actions = arrayOf(
+            "Передать контекст через HTTPS-релей",
+            "Передать через меню Android",
+            "Импортировать текстовый файл / ответ",
+            "← Назад"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Дополнительные действия")
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> configureRelayAndSend()
+                    1 -> confirmShareConversation()
+                    2 -> openTextFile()
+                    3 -> finish()
+                }
+            }
+            .show()
     }
 
     private fun sendLocalMessage() {
@@ -286,7 +322,10 @@ class SofaChatActivity : Activity() {
                 "$marker $label\n${item.body}"
             }
         }
-        scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        scroll.post {
+            scroll.fullScroll(ScrollView.FOCUS_DOWN)
+            scroll.requestLayout()
+        }
     }
 
     private fun actionButton(label: String, action: () -> Unit) = Button(this).apply {
