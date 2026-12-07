@@ -443,9 +443,10 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
         return 2;
     }
 
-    // Update position
-    current_position += user_prompt_size;
-    stop_generation_position = current_position + user_prompt_size + n_predict;
+    // Update position using the number of tokens actually decoded.
+    // user_prompt_size is the pre-truncation size and can exceed the context.
+    current_position += static_cast<llama_pos>(user_tokens.size());
+    stop_generation_position = current_position + n_predict;
     return 0;
 }
 
