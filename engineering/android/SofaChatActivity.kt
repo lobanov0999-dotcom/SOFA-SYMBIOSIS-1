@@ -80,8 +80,6 @@ class SofaChatActivity : Activity() {
             setTextColor(ink)
             setPadding(14, 14, 14, 14)
             setBackgroundColor(panel)
-            textIsSelectable = true
-            layoutParams = ScrollView.LayoutParams(-1, -2)
         }
         scroll.addView(transcript)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
