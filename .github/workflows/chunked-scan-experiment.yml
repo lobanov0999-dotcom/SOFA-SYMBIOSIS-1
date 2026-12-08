@@ -1,0 +1,33 @@
+name: SOFA CORE-10 Chunked Scan Experiment
+
+on:
+  push:
+    branches:
+      - "experiment/core10-chunked-scan"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chunked-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run deterministic tests
+        run: python -m unittest -v test_phase_scheduler_chunked_experiment
+      - name: Run workload matrix
+        run: |
+          mkdir -p reports
+          python phase_scheduler_chunked_experiment.py --ticks 3000 --output reports/core10-chunked-scan.json
+          cat reports/core10-chunked-scan.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOFA-CORE10-CHUNKED-SCAN
+          path: reports/core10-chunked-scan.json
+          if-no-files-found: error
+          retention-days: 30
