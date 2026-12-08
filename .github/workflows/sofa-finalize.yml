@@ -42,39 +42,116 @@ jobs:
           echo "Chat entry points:"
           find "$PROJECT/app/src/main" -type f \( -iname '*chat*' -o -iname '*conversation*' -o -iname '*message*' \) | sort
 
-      - name: Apply verified model-import request-code fix
+      - name: Apply verified model-import and chat usability fixes
         working-directory: work/SOFA_SYMBIOSIS_1
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          
           p = Path("app/src/main/java/com/sofa/symbiosis/ChatActivity.kt")
           s = p.read_text()
           assert s.count("MODEL_IMPORT_REQUEST") == 2, "Unexpected model import request-code references"
-          assert "private val requestAudioPermission = 4107" in s, "Expected ChatActivity layout not found"
           s = s.replace("MODEL_IMPORT_REQUEST", "requestModelImport")
           s = s.replace(
               "    private val requestAudioPermission = 4107",
-              "    private val requestAudioPermission = 4107\n    private val requestModelImport = 4108",
+              "    private val requestAudioPermission = 4107\n    private val requestModelImport = 4108\n    private val requestChatAttachment = 4109",
               1,
           )
+          
+          def once(old, new, label):
+              global s
+              if old not in s:
+                  raise SystemExit("Expected source block missing: " + label)
+              s = s.replace(old, new, 1)
+          
+          once("import android.net.Uri", "import android.net.Uri\nimport android.provider.OpenableColumns\nimport android.view.View", "imports")
+          once("    private lateinit var transcript: TextView", "    private lateinit var transcript: TextView\n    private lateinit var chatScroll: ScrollView", "chat scroll field")
+          once("        val scroll = ScrollView(this)", "        chatScroll = ScrollView(this)", "scroll creation")
+          once("        scroll.addView(transcript)", "        chatScroll.addView(transcript)", "scroll transcript")
+          once("        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))", """        root.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+                  val scrollControls = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.END
+                  }
+                  scrollControls.addView(Button(this).apply {
+                      text = "↑ В начало"
+                      setOnClickListener { chatScroll.smoothScrollTo(0, 0) }
+                  })
+                  scrollControls.addView(Button(this).apply {
+                      text = "↓ В конец"
+                      setOnClickListener { chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) } }
+                  })
+                  root.addView(scrollControls)""", "scroll controls")
+          once("            textSize = 15f; setTextColor(ink); setPadding(12, 12, 12, 12)",
+               "            textSize = 15f; setTextColor(ink); setPadding(12, 12, 12, 12); setTextIsSelectable(true)",
+               "selectable transcript")
+          insert_before = "        modelImporter.current()?.let { model ->"
+          attachment_button = """        root.addView(Button(this).apply {
+                      text = "📎 Прикрепить файл"
+                      setOnClickListener {
+                          val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                              addCategory(Intent.CATEGORY_OPENABLE)
+                              type = "*/*"
+                          }
+                          startActivityForResult(pick, requestChatAttachment)
+                      }
+                  })
+          """
+          once(insert_before, attachment_button + insert_before, "attachment button")
+          old_result = """        if (requestCode != requestModelImport || resultCode != RESULT_OK) return
+                  val uri: Uri = data?.data ?: return"""
+          new_result = """        if (resultCode != RESULT_OK) return
+                  val uri: Uri = data?.data ?: return
+                  if (requestCode == requestChatAttachment) {
+                      val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                          if (cursor.moveToFirst()) cursor.getString(0) else "файл"
+                      } ?: "файл"
+                      val mime = contentResolver.getType(uri).orEmpty()
+                      val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                      val isText = mime.startsWith("text/") || ext in setOf("txt", "md", "csv", "json", "xml", "log", "kt", "py", "yaml", "yml")
+                      val preview = if (isText) {
+                          contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                              val chars = CharArray(16000)
+                              val count = reader.read(chars)
+                              if (count > 0) String(chars, 0, count) else ""
+                          }.orEmpty()
+                      } else ""
+                      val attachmentPrompt = if (preview.isNotBlank()) {
+                          "Файл: $name\\n\\nСодержимое файла (фрагмент):\\n$preview\\n\\nПроанализируй приложенный файл."
+                      } else {
+                          "Выбран файл: $name\\nТип: \${mime.ifBlank { "не определён" }}. Этот формат пока не читается локальным чатом автоматически."
+                      }
+                      input.setText(attachmentPrompt)
+                      input.setSelection(input.text.length)
+                      Toast.makeText(this, "Файл добавлен в поле сообщения. Проверь текст и нажми «Обработать локально».", Toast.LENGTH_LONG).show()
+                      return
+                  }
+                  if (requestCode != requestModelImport) return"""
+          once(old_result, new_result, "attachment result handler")
+          once("    private fun appendLine(who: String, value: String) { transcript.append(\"\\n\\n$who: $value\") }",
+               "    private fun appendLine(who: String, value: String) {\\n        transcript.append(\"\\n\\n$who: $value\")\\n        chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }\\n    }",
+               "auto scroll")
           p.write_text(s)
+          
           gradle_file = Path("app/build.gradle")
           g = gradle_file.read_text()
           marker = 'applicationIdSuffix ".jni"'
           if marker not in g:
               g += """
-
-          // Keep the JNI build installable alongside any earlier SOFA build.
-          android {
-              buildTypes {
-                  debug {
-                      applicationIdSuffix ".jni"
+          
+              // Keep the JNI build installable alongside any earlier SOFA build.
+              android {
+                  buildTypes {
+                      debug {
+                          applicationIdSuffix ".jni"
+                      }
                   }
               }
-          }
-          """
+              """
               gradle_file.write_text(g)
-          print("Applied requestModelImport=4108 and isolated JNI debug package id.")
+          
+          print("Applied model request-code fix, chat auto-scroll, top/bottom navigation and text-file attachment support.")
+          
           PY
 
       - name: Set up Java 17
