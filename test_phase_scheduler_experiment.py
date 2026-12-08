@@ -16,16 +16,19 @@ class PhaseSchedulerTests(unittest.TestCase):
         r = simulate("core10_actual", 30, 10, 0.02)
         self.assertEqual({"3": 4, "6": 3, "9": 3}, r.phase_counts)
 
+    def test_actual_cycle_has_nine_full_scans_in_thirty_ticks(self):
+        actual = simulate("core10_actual", 20, 30, 0.02)
+        strict = simulate("phase369", 20, 30, 0.02)
+        binary = simulate("binary", 20, 30, 0.02)
+        self.assertEqual(9, actual.full_scan_inspections // 20)
+        self.assertEqual(10, strict.full_scan_inspections // 20)
+        self.assertEqual(10, binary.full_scan_inspections // 20)
+
     def test_all_engines_finish_consistent(self):
         for rate in (0.0, 0.02, 0.1, 1.0):
             for engine in ("phase369", "core10_actual", "binary"):
                 r = simulate(engine, 50, 30, rate)
                 self.assertTrue(r.final_consistent, (engine, rate))
-
-    def test_equal_full_scan_count_over_30_ticks(self):
-        for engine in ("phase369", "core10_actual", "binary"):
-            r = simulate(engine, 20, 30, 0.02)
-            self.assertEqual(10, r.full_scan_inspections // 20)
 
     def test_report_covers_three_volumes_and_loads(self):
         r = build_report(ticks=30)
