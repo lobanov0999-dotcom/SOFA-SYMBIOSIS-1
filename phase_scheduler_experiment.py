@@ -140,7 +140,7 @@ def main():
     output = json.dumps(report, indent=2)
     if a.output:
         with open(a.output, "w", encoding="utf-8") as f:
-            f.write(output + "\\n")
+            f.write(output + "\n")
     else:
         print(output)
 
