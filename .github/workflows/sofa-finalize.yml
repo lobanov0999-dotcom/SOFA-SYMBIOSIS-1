@@ -47,16 +47,12 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          
           p = Path("app/src/main/java/com/sofa/symbiosis/ChatActivity.kt")
           s = p.read_text()
           assert s.count("MODEL_IMPORT_REQUEST") == 2, "Unexpected model import request-code references"
           s = s.replace("MODEL_IMPORT_REQUEST", "requestModelImport")
-          s = s.replace(
-              "    private val requestAudioPermission = 4107",
-              "    private val requestAudioPermission = 4107\n    private val requestModelImport = 4108\n    private val requestChatAttachment = 4109",
-              1,
-          )
+          s = s.replace("    private val requestAudioPermission = 4107",
+                        "    private val requestAudioPermission = 4107\n    private val requestModelImport = 4108\n    private val requestChatAttachment = 4109", 1)
           
           def once(old, new, label):
               global s
@@ -65,14 +61,13 @@ jobs:
               s = s.replace(old, new, 1)
           
           once("import android.net.Uri", "import android.net.Uri\nimport android.provider.OpenableColumns\nimport android.view.View", "imports")
-          once("        val scroll = ScrollView(this)", "        val scroll = ScrollView(this)\n        chatScroll = scroll", "scroll reference")
           once("    private lateinit var transcript: TextView",
-               "    private lateinit var transcript: TextView\n    private var chatScroll: ScrollView? = null",
-               "scroll field")
+               "    private lateinit var transcript: TextView\n    private var chatScroll: ScrollView? = null", "scroll field")
+          once("        val scroll = ScrollView(this)", "        val scroll = ScrollView(this)\n        chatScroll = scroll", "scroll reference")
           once("            textSize = 15f; setTextColor(ink); setPadding(12, 12, 12, 12)",
-               "            textSize = 15f; setTextColor(ink); setPadding(12, 12, 12, 12); setTextIsSelectable(true)",
-               "selectable transcript")
-          once("        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))", """        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+               "            textSize = 15f; setTextColor(ink); setPadding(12, 12, 12, 12); setTextIsSelectable(true)", "selectable transcript")
+          once("        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))",
+               """        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
                   val scrollControls = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.END
@@ -86,7 +81,8 @@ jobs:
                       setOnClickListener { scroll.post { scroll.fullScroll(View.FOCUS_DOWN) } }
                   })
                   root.addView(scrollControls)""", "scroll controls")
-          once("        modelImporter.current()?.let { model ->", """        root.addView(Button(this).apply {
+          once("        modelImporter.current()?.let { model ->",
+               """        root.addView(Button(this).apply {
                       text = "📎 Прикрепить файл"
                       setOnClickListener {
                           val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -97,10 +93,9 @@ jobs:
                       }
                   })
                   modelImporter.current()?.let { model ->""", "attachment button")
-          old_result = """        if (requestCode != requestModelImport || resultCode != RESULT_OK) return
-                  val uri: Uri = data?.data ?: return"""
-          new_result = r"""        if (resultCode != RESULT_OK) return
-                  val uri: Uri = data?.data ?: return
+          once("        if (requestCode != requestModelImport || resultCode != RESULT_OK) return",
+               "        if (resultCode != RESULT_OK) return", "activity result guard")
+          attachment_handler = r"""        val uri: Uri = data?.data ?: return
                   if (requestCode == requestChatAttachment) {
                       val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                           if (cursor.moveToFirst()) cursor.getString(0) else "файл"
@@ -126,7 +121,7 @@ jobs:
                       return
                   }
                   if (requestCode != requestModelImport) return"""
-          once(old_result, new_result, "attachment result handler")
+          once("        val uri: Uri = data?.data ?: return", attachment_handler, "attachment handler")
           old_append = r'''    private fun appendLine(who: String, value: String) { transcript.append("\n\n$who: $value") }'''
           new_append = r'''    private fun appendLine(who: String, value: String) {
                   transcript.append("\n\n$who: $value")
@@ -138,8 +133,7 @@ jobs:
           
           gradle_file = Path("app/build.gradle")
           g = gradle_file.read_text()
-          marker = 'applicationIdSuffix ".jni"'
-          if marker not in g:
+          if 'applicationIdSuffix ".jni"' not in g:
               g += """
           
           // Keep the JNI build installable alongside any earlier SOFA build.
@@ -152,8 +146,7 @@ jobs:
           }
           """
               gradle_file.write_text(g)
-          
-          print("Applied request-code fix, selectable transcript, top/bottom scrolling, auto-scroll and text-file attachment support.")
+          print("Applied request-code fix, selectable transcript, top/bottom navigation, auto-scroll and text-file attachment support.")
           
           PY
 
