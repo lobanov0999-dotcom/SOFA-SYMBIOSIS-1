@@ -1,0 +1,36 @@
+name: SOFA Source Inspection — unpack project for review
+
+on:
+  push:
+    branches: [work/sofa-finalize-2026-12-08]
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack and inventory Android project
+        run: |
+          set -euo pipefail
+          unzip -t SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip
+          mkdir -p unpacked
+          unzip -q SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip -d unpacked
+          cd unpacked/SOFA_SYMBIOSIS_1
+          find app/src/main -type f | sort > "$GITHUB_WORKSPACE/source-inventory.txt"
+          find app/src -type f -name '*.kt' -print0 | xargs -0 grep -nE 'class .*Chat|RecyclerView|ScrollView|DocumentFile|ACTION_OPEN_DOCUMENT|RoomDatabase|SQLite|conversation|message' > "$GITHUB_WORKSPACE/chat-storage-audit.txt" || true
+          zip -qr "$GITHUB_WORKSPACE/SOFA-SYMBIOSIS-0.4.8-source-unpacked.zip" . \
+            -x '.gradle/*' 'build/*' 'third_party/*' 'app/build/*'
+      - name: Upload source and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOFA-SOURCE-UNPACKED-FOR-REVIEW
+          path: |
+            SOFA-SYMBIOSIS-0.4.8-source-unpacked.zip
+            source-inventory.txt
+            chat-storage-audit.txt
+          if-no-files-found: error
+          retention-days: 14
