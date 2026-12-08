@@ -34,7 +34,7 @@ class Result:
 
 def simulate(engine: str, items: int, ticks: int, change_probability: float,
              priority_fraction: float = 0.10, seed: int = 20261208) -> Result:
-    if engine not in ("phase369", "binary"):
+    if engine not in ("phase369", "core10_actual", "binary"):
         raise ValueError("engine must be phase369 or binary")
     if items < 1 or ticks < 3 or not 0 <= change_probability <= 1:
         raise ValueError("invalid workload dimensions")
@@ -107,12 +107,12 @@ def build_report(ticks: int = 3000) -> dict:
             binary = simulate("binary", items, ticks, rate)
             rows.append({
                 "items": items, "change_probability": rate,
-                "phase369": asdict(core), "binary": asdict(binary),
+                "phase369": asdict(core), "core10_actual": asdict(actual), "binary": asdict(binary),
                 "inspection_savings_percent": (
                     100 * (1 - core.inspections / binary.inspections)
                     if binary.inspections else 0.0
                 ),
-                "correctness_equal": core.final_consistent and binary.final_consistent,
+                "correctness_equal": core.final_consistent and actual.final_consistent and binary.final_consistent,\n                "actual_vs_strict_inspection_delta_percent": (100 * (actual.inspections / core.inspections - 1)) if core.inspections else 0.0,
             })
     return {
         "assumption": {
