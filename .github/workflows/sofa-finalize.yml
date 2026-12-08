@@ -1,0 +1,172 @@
+name: SOFA Finalize — unpack, verify and build local JNI APK
+
+on:
+  push:
+    branches: [work/sofa-finalize-2026-12-08]
+
+permissions:
+  contents: read
+
+env:
+  LLAMA_CPP_REF: a4e5552dbbb8128d5a3335b7dafba40a45a24eac
+  ANDROID_NDK_VERSION: 27.2.12479018
+  ANDROID_PLATFORM: 26
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify and unpack source archive
+        run: |
+          set -euo pipefail
+          ARCHIVE="SOFA-SYMBIOSIS-0.4.8-JNI-integrated-source.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p work
+          unzip -q "$ARCHIVE" -d work
+          PROJECT="$GITHUB_WORKSPACE/work/SOFA_SYMBIOSIS_1"
+          test -s "$PROJECT/settings.gradle"
+          test -s "$PROJECT/app/build.gradle"
+          test -s "$PROJECT/app/src/main/cpp/sofa_jni.cpp"
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+          echo "Archive bytes: $(stat -c%s "$ARCHIVE")"
+          echo "Project files: $(find "$PROJECT" -type f | wc -l)"
+          echo "Kotlin sources:"
+          find "$PROJECT/app/src" -type f -name '*.kt' | sort
+          echo "Manifest:"
+          sed -n '1,240p' "$PROJECT/app/src/main/AndroidManifest.xml"
+          echo "Chat entry points:"
+          find "$PROJECT/app/src/main" -type f \( -iname '*chat*' -o -iname '*conversation*' -o -iname '*message*' \) | sort
+
+      - name: Apply verified model-import request-code fix
+        working-directory: work/SOFA_SYMBIOSIS_1
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/sofa/symbiosis/ChatActivity.kt")
+          s = p.read_text()
+          assert s.count("MODEL_IMPORT_REQUEST") == 2, "Unexpected model import request-code references"
+          assert "private val requestAudioPermission = 4107" in s, "Expected ChatActivity layout not found"
+          s = s.replace("MODEL_IMPORT_REQUEST", "requestModelImport")
+          s = s.replace(
+              "    private val requestAudioPermission = 4107",
+              "    private val requestAudioPermission = 4107\n    private val requestModelImport = 4108",
+              1,
+          )
+          p.write_text(s)
+          gradle_file = Path("app/build.gradle")
+          g = gradle_file.read_text()
+          marker = 'applicationIdSuffix ".jni"'
+          if marker not in g:
+              g += """
+
+          // Keep the JNI build installable alongside any earlier SOFA build.
+          android {
+              buildTypes {
+                  debug {
+                      applicationIdSuffix ".jni"
+                  }
+              }
+          }
+          """
+              gradle_file.write_text(g)
+          print("Applied requestModelImport=4108 and isolated JNI debug package id.")
+          PY
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Install Android SDK, NDK and CMake
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install pinned native toolchain
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
+            "ndk;${ANDROID_NDK_VERSION}" "cmake;3.31.6"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Checkout pinned llama.cpp headers and source
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: \${{ env.LLAMA_CPP_REF }}
+          path: work/SOFA_SYMBIOSIS_1/third_party/llama.cpp
+          persist-credentials: false
+
+      - name: Build pinned llama.cpp ARM64 libraries
+        working-directory: work/SOFA_SYMBIOSIS_1
+        run: |
+          cmake -S third_party/llama.cpp -B build/llama-android-arm64 \
+            -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_VERSION=${ANDROID_PLATFORM} \
+            -DANDROID_PLATFORM=android-${ANDROID_PLATFORM} \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_STL=c++_shared \
+            -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF \
+            -DGGML_BACKEND_DL=OFF -DGGML_VULKAN=OFF \
+            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_SERVER=OFF -DLLAMA_CURL=OFF \
+            -DLLAMA_BUILD_COMMON=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_APP=OFF \
+            -DBUILD_SHARED_LIBS=ON
+          cmake --build build/llama-android-arm64 --config Release --parallel 2
+          DEST="app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$DEST"
+          find build/llama-android-arm64 -type f -name '*.so' -exec cp -v {} "$DEST/" \;
+          cp "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$DEST/libc++_shared.so"
+          for lib in libllama.so libggml.so libggml-base.so libggml-cpu.so libc++_shared.so; do test -s "$DEST/$lib"; done
+          readelf -h "$DEST/libllama.so" | grep -q 'AArch64'
+          sha256sum "$DEST"/*.so | tee build/native-sha256.txt
+
+      - name: Run tests and assemble JNI APK
+        working-directory: work/SOFA_SYMBIOSIS_1
+        run: |
+          gradle --no-daemon clean testDebugUnitTest assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          for lib in libsofa_jni.so libllama.so libggml.so libggml-base.so libggml-cpu.so libc++_shared.so; do
+            unzip -Z1 "$APK" | grep -qx "lib/arm64-v8a/$lib"
+          done
+          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          if "$AAPT" dump permissions "$APK" | grep -q 'android.permission.INTERNET'; then
+            echo "Unexpected INTERNET permission in offline APK" >&2
+            exit 1
+          fi
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose "$APK"
+
+      - name: Package unpacked and patched source for review
+        working-directory: work
+        run: |
+          zip -qr "$GITHUB_WORKSPACE/SOFA-SYMBIOSIS-0.4.8-unpacked-source.zip" SOFA_SYMBIOSIS_1 \
+            -x 'SOFA_SYMBIOSIS_1/.gradle/*' 'SOFA_SYMBIOSIS_1/build/llama-android-arm64/*' \
+               'SOFA_SYMBIOSIS_1/third_party/llama.cpp/.git/*' 'SOFA_SYMBIOSIS_1/app/build/intermediates/*'
+          mkdir -p "$GITHUB_WORKSPACE/build-report"
+          find SOFA_SYMBIOSIS_1/app/src/main -type f | sort > "$GITHUB_WORKSPACE/build-report/source-inventory.txt"
+          cp SOFA_SYMBIOSIS_1/build/native-sha256.txt "$GITHUB_WORKSPACE/build-report/"
+          cp SOFA_SYMBIOSIS_1/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/build-report/"
+
+      - name: Upload APK, unpacked source and verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOFA-SYMBIOSIS-0.4.8-FINALIZE
+          path: |
+            build-report/
+            SOFA-SYMBIOSIS-0.4.8-unpacked-source.zip
+          if-no-files-found: error
+          retention-days: 14
